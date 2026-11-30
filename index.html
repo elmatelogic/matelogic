@@ -146,37 +146,24 @@
     }
     @keyframes hexRewardPulse {
       0% {
-        opacity: 1;
-        transform: scale(0.94) translateZ(0);
-        background: linear-gradient(180deg, #6ee7b7 0%, #10b981 100%);
-        filter: drop-shadow(0 0 18px rgba(16, 185, 129, 0.95)) brightness(1.15) grayscale(0%);
-        -webkit-filter: drop-shadow(0 0 18px rgba(16, 185, 129, 0.95)) brightness(1.15) grayscale(0%);
+        transform: scale(0.95) translateZ(0);
       }
-      35% {
-        opacity: 1;
-        transform: scale(1.16) translateZ(0);
-        background: linear-gradient(180deg, #34d399 0%, #059669 100%);
-        filter: drop-shadow(0 0 22px rgba(16, 185, 129, 1)) brightness(1.2) grayscale(0%);
-        -webkit-filter: drop-shadow(0 0 22px rgba(16, 185, 129, 1)) brightness(1.2) grayscale(0%);
-      }
-      70% {
-        opacity: 1;
-        transform: scale(1.06) translateZ(0);
-        background: linear-gradient(180deg, #34d399 0%, #10b981 100%);
-        filter: drop-shadow(0 0 10px rgba(16, 185, 129, 0.7)) grayscale(0%);
-        -webkit-filter: drop-shadow(0 0 10px rgba(16, 185, 129, 0.7)) grayscale(0%);
+      40% {
+        transform: scale(1.13) translateZ(0);
       }
       100% {
-        opacity: 1;
         transform: scale(1) translateZ(0);
       }
     }
     .hex-cell.hex-reward {
-      animation: hexRewardPulse 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+      background: linear-gradient(180deg, #34d399 0%, #059669 100%) !important;
+      filter: drop-shadow(0 0 10px rgba(16, 185, 129, 0.75)) !important;
+      -webkit-filter: drop-shadow(0 0 10px rgba(16, 185, 129, 0.75)) !important;
+      animation: hexRewardPulse 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
       opacity: 1 !important;
       z-index: 25;
       color: #ffffff !important;
-      text-shadow: 0 2px 6px rgba(6, 78, 59, 0.55);
+      text-shadow: 0 2px 5px rgba(6, 78, 59, 0.5);
     }
     .hex-cell-red.hex-reward::after {
       background: linear-gradient(180deg, #34d399 0%, #059669 100%) !important;
