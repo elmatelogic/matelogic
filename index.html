@@ -118,6 +118,30 @@
       filter: grayscale(100%) drop-shadow(0 1px 0 rgba(0, 0, 0, 0.08)) !important;
       -webkit-filter: grayscale(100%) drop-shadow(0 1px 0 rgba(0, 0, 0, 0.08)) !important;
     }
+    @keyframes hexRewardFlash {
+      0% {
+        opacity: 1;
+        transform: scale(1.12);
+        background: linear-gradient(180deg, #34d399 0%, #10b981 100%);
+        filter: drop-shadow(0 0 12px rgba(16, 185, 129, 0.85)) grayscale(0%);
+        -webkit-filter: drop-shadow(0 0 12px rgba(16, 185, 129, 0.85)) grayscale(0%);
+      }
+      60% {
+        opacity: 1;
+        transform: scale(1.04);
+        background: linear-gradient(180deg, #34d399 0%, #10b981 100%);
+        filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.6)) grayscale(0%);
+        -webkit-filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.6)) grayscale(0%);
+      }
+      100% {
+        transform: scale(1);
+      }
+    }
+    .hex-cell.hex-reward {
+      animation: hexRewardFlash 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+      opacity: 1 !important;
+      z-index: 25;
+    }
     .key-3d { box-shadow: 0 4px 0 rgba(0, 0, 0, 0.1), 0 6px 12px rgba(0, 0, 0, 0.05); transition: all 0.12s ease; }
     .key-3d:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.12), 0 2px 4px rgba(0, 0, 0, 0.05); }
     .honeycomb-grid { display: flex; flex-direction: column; align-items: center; gap: 5px; }
@@ -308,10 +332,13 @@
       </div>
     </div>
 
-    <div class="w-full px-1 flex flex-col gap-1 mt-0.5">
+    <div class="w-full px-1 flex flex-col gap-0.5 mt-0.5">
       <div class="flex justify-between items-center text-xs font-bold">
-        <span class="text-slate-500 dark:text-slate-400">Nivell: <strong id="rank-label" class="text-brand-red transition-colors duration-300">Principiant</strong></span>
-        <button id="pill-share-btn" onclick="openModal('share-modal')" class="btn-share-pill" type="button" title="Comparteix la teva partida">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-slate-500 dark:text-slate-400">Nivell: <strong id="rank-label" class="text-brand-red transition-colors duration-300">Principiant</strong></span>
+          <span id="next-rank-hint" class="text-[10px] font-semibold text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800/90 px-2 py-0.5 rounded-full border border-slate-200/70 dark:border-slate-700/70">Següent: Mestre/a 🎖</span>
+        </div>
+        <button id="pill-share-btn" onclick="openModal('share-modal')" class="btn-share-pill shrink-0" type="button" title="Comparteix la teva partida">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true">
             <circle cx="18" cy="5" r="3"></circle>
             <circle cx="6" cy="12" r="3"></circle>
@@ -322,7 +349,7 @@
           <span id="pill-share-text">Comparteix [0/--+]</span>
         </button>
       </div>
-      <div class="w-full relative h-5 flex items-center my-0.5">
+      <div class="w-full relative h-5 flex items-center mt-0.5">
         <div class="w-full bg-slate-200/80 dark:bg-slate-700/80 h-2.5 rounded-full shadow-inner relative">
           <div id="rank-bar" class="absolute left-0 top-0 h-full w-0 bg-gradient-to-r from-brand-red to-rose-400 transition-all duration-500 ease-out rounded-full shadow-[0_0_8px_rgba(230,57,70,0.6)] z-10"></div>
           <div class="absolute inset-0 flex items-center pointer-events-none z-20">
@@ -331,6 +358,10 @@
           </div>
         </div>
         <div id="rank-knob" class="absolute top-1/2 -translate-y-1/2 -ml-2.5 w-5 h-5 bg-slate-800 dark:bg-white border-[3px] border-white dark:border-slate-800 rounded-full shadow-md transition-all duration-500 ease-out z-30" style="left: 0%;"></div>
+      </div>
+      <div class="w-full relative h-3.5 text-[9.5px] font-bold text-slate-400 dark:text-slate-500 select-none pointer-events-none">
+        <span id="milestone-label-50" class="absolute left-1/2 -translate-x-1/2 transition-colors">Mestre/a 🎖</span>
+        <span id="milestone-label-100" class="absolute right-0 transition-colors">Geni 🎓</span>
       </div>
     </div>
 
@@ -736,30 +767,78 @@
   </div>
 
   <div id="share-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl flex flex-col gap-4 text-center animate-pop">
-      <div class="w-14 h-14 bg-red-50 dark:bg-red-950/40 border border-red-100 dark:border-red-900/50 rounded-2xl flex items-center justify-center mx-auto p-2.5 shadow-inner">
-        <img src="./favicon.png?v=4" alt="Matelògic" class="w-full h-full object-contain">
+    <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-sm w-full p-5 shadow-2xl flex flex-col gap-3.5 text-center animate-pop max-h-[92vh] overflow-y-auto display-scroll">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-black text-slate-900 dark:text-white">Comparteix el teu progrés</h3>
+        <button onclick="closeModal('share-modal')" aria-label="Tancar" class="w-7 h-7 flex items-center justify-center rounded-full bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 text-sm font-bold">✕</button>
       </div>
-      <h3 class="text-lg font-black text-slate-900 dark:text-white">Comparteix el teu progrés</h3>
-      <div class="bg-slate-50 dark:bg-slate-900/80 p-3 rounded-xl text-left font-mono text-xs space-y-1 border border-slate-200/60 dark:border-slate-700/60">
-        <p>Matelògic <span id="share-modal-num">#000</span></p>
-        <p>🎯 Meta: <span id="share-modal-target">0</span></p>
-        <p>🎖️ Rang: <span id="share-modal-rank">Principiant</span></p>
-        <p>✨ Solucions: <span id="share-modal-count">0</span> (<span id="share-modal-total">0</span>+)</p>
+
+      <div id="share-visual-card" class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white p-4 shadow-lg border border-slate-700/80 flex flex-col gap-3 text-left">
+        <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
+          <div class="flex items-center gap-2">
+            <img src="./favicon.png?v=4" alt="" class="w-6 h-6 object-contain">
+            <span class="font-black tracking-tight text-sm text-white">MATELÒGIC</span>
+          </div>
+          <span id="share-modal-num" class="font-mono text-xs font-bold text-slate-300 bg-slate-800/90 px-2 py-0.5 rounded-md border border-slate-700">#000</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 text-center bg-slate-800/60 rounded-xl p-2.5 border border-slate-700/50">
+          <div>
+            <span class="text-[9px] uppercase tracking-wider text-slate-400 font-bold block">Objectiu</span>
+            <span id="share-modal-target" class="font-mono font-black text-xl text-white">0</span>
+          </div>
+          <div class="border-x border-slate-700/60">
+            <span class="text-[9px] uppercase tracking-wider text-slate-400 font-bold block">Solucions</span>
+            <span class="font-mono font-black text-xl text-brand-blue"><span id="share-modal-count">0</span><span class="text-xs text-slate-400">/<span id="share-modal-total">0</span>+</span></span>
+          </div>
+          <div>
+            <span class="text-[9px] uppercase tracking-wider text-slate-400 font-bold block">Punts</span>
+            <span id="share-modal-score" class="font-mono font-black text-xl text-amber-400">0</span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between px-1">
+          <div>
+            <span class="text-[9px] uppercase tracking-wider text-slate-400 font-bold block">Rang assolit</span>
+            <span id="share-modal-rank" class="font-extrabold text-base text-rose-400">Principiant</span>
+          </div>
+          <div id="share-modal-tutis-wrap" class="hidden text-right">
+            <span class="text-[9px] uppercase tracking-wider text-amber-300/80 font-bold block">Tutis</span>
+            <span id="share-modal-tutis" class="font-mono font-black text-sm text-amber-300">🌟 x1</span>
+          </div>
+        </div>
+
+        <div class="w-full bg-slate-700/70 h-2 rounded-full overflow-hidden">
+          <div id="share-card-bar" class="h-full bg-gradient-to-r from-brand-red to-rose-400 rounded-full" style="width: 0%;"></div>
+        </div>
+
+        <div class="flex justify-between items-center text-[9.5px] text-slate-400 pt-0.5">
+          <span id="share-modal-date" class="font-mono">--/--/----</span>
+          <span class="font-bold text-slate-300">www.matelogic.cat</span>
+        </div>
       </div>
-      <div class="bg-slate-100/70 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 py-2.5 px-3 rounded-xl flex items-center justify-between">
+
+      <div class="bg-slate-100/70 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 py-2 px-3 rounded-xl flex items-center justify-between">
         <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Proper repte en:</span>
         <span id="countdown-timer" class="font-mono font-bold text-sm text-brand-red">--:--:--</span>
       </div>
-      <button onclick="copyShareText()" id="copy-btn" class="w-full py-3 rounded-xl bg-brand-red text-white font-bold text-sm shadow-md active:scale-98 transition-transform">Copia o Comparteix</button>
-      <a href="https://whatsapp.com/channel/0029VbEJjj52ER6aLQplZp2Z" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 font-bold text-sm flex items-center justify-center gap-2 transition-colors shadow-sm">
+
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="copyShareText()" id="copy-btn" class="w-full py-2.5 px-3 rounded-xl bg-brand-red text-white font-bold text-xs shadow-md active:scale-98 transition-transform flex items-center justify-center gap-1.5">
+          <span>📋</span> Copiar text
+        </button>
+        <button onclick="shareVisualCard()" id="share-img-btn" class="w-full py-2.5 px-3 rounded-xl bg-slate-900 dark:bg-slate-700 text-white font-bold text-xs shadow-md active:scale-98 transition-transform flex items-center justify-center gap-1.5">
+          <span>🖼️</span> Targeta imatge
+        </button>
+      </div>
+
+      <a href="https://whatsapp.com/channel/0029VbEJjj52ER6aLQplZp2Z" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 font-bold text-xs flex items-center justify-center gap-2 transition-colors shadow-sm">
         <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2ZM12.05 20.16C10.57 20.16 9.12 19.76 7.85 19.01L7.55 18.83L4.43 19.65L5.26 16.61L5.06 16.29C4.24 14.98 3.8 13.47 3.8 11.91C3.8 7.37 7.5 3.67 12.05 3.67C14.25 3.67 16.32 4.53 17.87 6.09C19.42 7.65 20.28 9.72 20.28 11.92C20.28 16.46 16.58 20.16 12.05 20.16ZM16.56 14.39C16.31 14.26 15.09 13.66 14.86 13.58C14.64 13.49 14.47 13.45 14.31 13.7C14.14 13.95 13.66 14.52 13.52 14.69C13.37 14.85 13.22 14.88 12.97 14.75C12.72 14.63 11.92 14.36 10.97 13.52C10.23 12.86 9.73 12.05 9.58 11.8C9.44 11.55 9.57 11.41 9.69 11.29C9.8 11.18 9.94 11 10.06 10.86C10.19 10.72 10.23 10.62 10.31 10.45C10.39 10.28 10.35 10.14 10.29 10.01C10.23 9.89 9.73 8.66 9.53 8.16C9.33 7.67 9.12 7.74 8.97 7.73C8.83 7.72 8.66 7.72 8.5 7.72C8.33 7.72 8.06 7.78 7.83 8.03C7.6 8.28 6.96 8.88 6.96 10.1C6.96 11.32 7.85 12.49 7.97 12.66C8.1 12.83 9.72 15.33 12.2 16.4C12.79 16.65 13.25 16.81 13.61 16.92C14.2 17.11 14.74 17.08 15.17 17.02C15.64 16.95 16.63 16.42 16.83 15.85C17.04 15.27 17.04 14.79 16.98 14.69C16.92 14.59 16.76 14.52 16.56 14.39Z"/></svg>
         Canal de WhatsApp
       </a>
-      <div class="border-t border-slate-100 dark:border-slate-700/60 pt-3 mt-1 text-center w-full">
+      <div class="border-t border-slate-100 dark:border-slate-700/60 pt-2 text-center w-full">
         <p class="text-[11px] text-slate-500 dark:text-slate-400">Dubtes o suggeriments? <a href="mailto:hola@matelogic.cat" class="text-brand-red font-bold hover:underline">hola@matelogic.cat</a></p>
       </div>
-      <button onclick="closeModal('share-modal')" class="text-xs text-slate-400 hover:underline mt-1 w-full text-center">Tancar</button>
     </div>
   </div>
 
