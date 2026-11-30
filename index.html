@@ -51,7 +51,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
   <link rel="preconnect" href="https://fonts.gstatic.com">
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800;900&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "bb0b0097461a42fdbd85c4b1dd787d6e"}'></script>
   <script>
     (function() {
@@ -96,6 +96,7 @@
       transform: translateZ(0);
       -webkit-backface-visibility: hidden;
       backface-visibility: hidden;
+      will-change: transform, filter, opacity;
       transition: transform 0.12s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.15s ease;
       filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.15)) grayscale(0%);
       -webkit-filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.15)) grayscale(0%);
@@ -118,29 +119,39 @@
       filter: grayscale(100%) drop-shadow(0 1px 0 rgba(0, 0, 0, 0.08)) !important;
       -webkit-filter: grayscale(100%) drop-shadow(0 1px 0 rgba(0, 0, 0, 0.08)) !important;
     }
-    @keyframes hexRewardFlash {
+    @keyframes hexRewardPulse {
       0% {
         opacity: 1;
-        transform: scale(1.12);
-        background: linear-gradient(180deg, #34d399 0%, #10b981 100%);
-        filter: drop-shadow(0 0 12px rgba(16, 185, 129, 0.85)) grayscale(0%);
-        -webkit-filter: drop-shadow(0 0 12px rgba(16, 185, 129, 0.85)) grayscale(0%);
+        transform: scale(0.94) translateZ(0);
+        background: linear-gradient(180deg, #6ee7b7 0%, #10b981 100%);
+        filter: drop-shadow(0 0 18px rgba(16, 185, 129, 0.95)) brightness(1.15) grayscale(0%);
+        -webkit-filter: drop-shadow(0 0 18px rgba(16, 185, 129, 0.95)) brightness(1.15) grayscale(0%);
       }
-      60% {
+      35% {
         opacity: 1;
-        transform: scale(1.04);
+        transform: scale(1.16) translateZ(0);
+        background: linear-gradient(180deg, #34d399 0%, #059669 100%);
+        filter: drop-shadow(0 0 22px rgba(16, 185, 129, 1)) brightness(1.2) grayscale(0%);
+        -webkit-filter: drop-shadow(0 0 22px rgba(16, 185, 129, 1)) brightness(1.2) grayscale(0%);
+      }
+      70% {
+        opacity: 1;
+        transform: scale(1.06) translateZ(0);
         background: linear-gradient(180deg, #34d399 0%, #10b981 100%);
-        filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.6)) grayscale(0%);
-        -webkit-filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.6)) grayscale(0%);
+        filter: drop-shadow(0 0 10px rgba(16, 185, 129, 0.7)) grayscale(0%);
+        -webkit-filter: drop-shadow(0 0 10px rgba(16, 185, 129, 0.7)) grayscale(0%);
       }
       100% {
-        transform: scale(1);
+        opacity: 1;
+        transform: scale(1) translateZ(0);
       }
     }
     .hex-cell.hex-reward {
-      animation: hexRewardFlash 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+      animation: hexRewardPulse 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
       opacity: 1 !important;
       z-index: 25;
+      color: #ffffff !important;
+      text-shadow: 0 2px 6px rgba(6, 78, 59, 0.55);
     }
     .key-3d { box-shadow: 0 4px 0 rgba(0, 0, 0, 0.1), 0 6px 12px rgba(0, 0, 0, 0.05); transition: all 0.12s ease; }
     .key-3d:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.12), 0 2px 4px rgba(0, 0, 0, 0.05); }
@@ -215,12 +226,12 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 5px 12px;
+      padding: 5px 11px;
       background: #f0fdf4;
       border: 1px solid #bbf7d0;
       color: #166534;
       border-radius: 9999px;
-      font-size: 0.78rem;
+      font-size: 0.75rem;
       font-weight: 700;
       cursor: pointer;
       transition: all 0.18s ease;
@@ -231,7 +242,7 @@
     .btn-share-pill:hover { background: #dcfce7; border-color: #86efac; transform: translateY(-1px); }
     .dark .btn-share-pill:hover { background: rgba(22, 101, 52, 0.35); }
     .btn-share-pill:active { transform: scale(0.97); }
-    .btn-share-pill svg { width: 15px; height: 15px; fill: currentColor; flex-shrink: 0; }
+    .btn-share-pill svg { width: 14px; height: 14px; fill: currentColor; flex-shrink: 0; }
     .duel-halo-blau {
       border-color: #48bfe3 !important;
       box-shadow: 0 0 0 3px rgba(72, 191, 227, 0.28), 0 8px 20px -4px rgba(0, 119, 182, 0.22) !important;
@@ -333,13 +344,13 @@
     </div>
 
     <div class="w-full px-1 flex flex-col gap-0.5 mt-0.5">
-      <div class="flex justify-between items-center text-xs font-bold">
-        <div class="flex items-center gap-1.5 flex-wrap">
-          <span class="text-slate-500 dark:text-slate-400">Nivell: <strong id="rank-label" class="text-brand-red transition-colors duration-300">Principiant</strong></span>
-          <span id="next-rank-hint" class="text-[10px] font-semibold text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800/90 px-2 py-0.5 rounded-full border border-slate-200/70 dark:border-slate-700/70">Següent: Mestre/a 🎖</span>
+      <div class="flex justify-between items-center gap-2 text-xs font-bold">
+        <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+          <span class="text-slate-500 dark:text-slate-400 truncate">Nivell: <strong id="rank-label" class="text-brand-red transition-colors duration-300">Principiant</strong></span>
+          <span id="next-rank-hint" class="text-[9.5px] sm:text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/90 px-2 py-0.5 rounded-full border border-slate-200/70 dark:border-slate-700/70 whitespace-nowrap">Mestre/a 🎖</span>
         </div>
         <button id="pill-share-btn" onclick="openModal('share-modal')" class="btn-share-pill shrink-0" type="button" title="Comparteix la teva partida">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true">
             <circle cx="18" cy="5" r="3"></circle>
             <circle cx="6" cy="12" r="3"></circle>
             <circle cx="18" cy="19" r="3"></circle>
@@ -359,9 +370,10 @@
         </div>
         <div id="rank-knob" class="absolute top-1/2 -translate-y-1/2 -ml-2.5 w-5 h-5 bg-slate-800 dark:bg-white border-[3px] border-white dark:border-slate-800 rounded-full shadow-md transition-all duration-500 ease-out z-30" style="left: 0%;"></div>
       </div>
-      <div class="w-full relative h-3.5 text-[9.5px] font-bold text-slate-400 dark:text-slate-500 select-none pointer-events-none">
-        <span id="milestone-label-50" class="absolute left-1/2 -translate-x-1/2 transition-colors">Mestre/a 🎖</span>
-        <span id="milestone-label-100" class="absolute right-0 transition-colors">Geni 🎓</span>
+      <div class="w-full grid grid-cols-3 items-center text-[9px] sm:text-[10px] font-bold text-slate-400 dark:text-slate-500 select-none pointer-events-none px-0.5">
+        <span class="text-left truncate">Principiant</span>
+        <span id="milestone-label-50" class="text-center truncate transition-colors">Mestre/a 🎖</span>
+        <span id="milestone-label-100" class="text-right truncate transition-colors">Geni 🎓</span>
       </div>
     </div>
 
@@ -713,7 +725,7 @@
               <div class="w-10 h-10 shrink-0 bg-gradient-to-br from-amber-300 to-amber-500 rounded-xl flex items-center justify-center shadow-[0_2px_8px_rgba(245,158,11,0.4)]">
                  <svg class="w-5 h-5 text-white drop-shadow-sm" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
               </div>
-              <p class="text-[11px] text-amber-900 dark:text-amber-200 leading-snug"><strong>TUTI:</strong> Si aconsegueixes arribar a l'objectiu combinant els 7 dígits, guanyes 46 punts extra!</p>
+              <p class="text-[11px] text-amber-900 dark:text-amber-200 leading-snug"><strong>TUTI:</strong> Si aconsegueixes arribar a l'objectiu combinant els 7 dígits, guanyes 20 punts extra!</p>
             </div>
 
             <div class="bg-slate-50 dark:bg-slate-900/50 p-3 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex gap-3.5 items-center transition-colors">
@@ -802,9 +814,9 @@
             <span class="text-[9px] uppercase tracking-wider text-slate-400 font-bold block">Rang assolit</span>
             <span id="share-modal-rank" class="font-extrabold text-base text-rose-400">Principiant</span>
           </div>
-          <div id="share-modal-tutis-wrap" class="hidden text-right">
+          <div class="text-right">
             <span class="text-[9px] uppercase tracking-wider text-amber-300/80 font-bold block">Tutis</span>
-            <span id="share-modal-tutis" class="font-mono font-black text-sm text-amber-300">🌟 x1</span>
+            <span id="share-modal-tutis" class="font-mono font-black text-sm text-slate-400">☆ 0</span>
           </div>
         </div>
 
@@ -828,7 +840,7 @@
           <span>📋</span> Copiar text
         </button>
         <button onclick="shareVisualCard()" id="share-img-btn" class="w-full py-2.5 px-3 rounded-xl bg-slate-900 dark:bg-slate-700 text-white font-bold text-xs shadow-md active:scale-98 transition-transform flex items-center justify-center gap-1.5">
-          <span>🖼️</span> Targeta imatge
+          <span>📲</span> Imatge vertical
         </button>
       </div>
 
