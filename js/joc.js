@@ -982,6 +982,9 @@ function openModal(id) {
     const isEuler = trobades > total;
     const tutisCount = gameState.solutions.filter(s => s.esTuti === true).length;
 
+    const existingPreview = document.getElementById('share-generated-preview');
+    if (existingPreview) existingPreview.remove();
+
     document.getElementById('share-modal-num').innerText = `#${DAILY_GAME ? DAILY_GAME.num : '001'}`;
     document.getElementById('share-modal-target').innerText = DAILY_GAME ? DAILY_GAME.target : 0;
     document.getElementById('share-modal-count').innerText = trobades;
@@ -1054,6 +1057,197 @@ function drawRoundedRectCanvas(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+function buildVisualCardCanvas() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1080;
+  canvas.height = 1080;
+  const ctx = canvas.getContext('2d');
+
+  const trobades = gameState.solutions.length;
+  const objectiu = (DAILY_GAME && DAILY_GAME.total) ? DAILY_GAME.total : 22;
+  const pctReal = objectiu ? Math.round((trobades / objectiu) * 100) : 0;
+  const pctBarra = Math.min(pctReal, 100);
+  const isEuler = trobades > objectiu;
+  const tutisCount = gameState.solutions.filter(s => s.esTuti === true).length;
+  const rankName = document.getElementById('rank-label').innerText;
+  const repteNum = DAILY_GAME ? DAILY_GAME.num : '000';
+  const repteDate = DAILY_GAME ? DAILY_GAME.data : '';
+  const repteTarget = DAILY_GAME ? String(DAILY_GAME.target) : '--';
+
+  const bgGrad = ctx.createLinearGradient(0, 0, 1080, 1080);
+  bgGrad.addColorStop(0, '#0f172a');
+  bgGrad.addColorStop(0.5, '#1e293b');
+  bgGrad.addColorStop(1, '#0f172a');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, 1080, 1080);
+
+  drawRoundedRectCanvas(ctx, 56, 56, 968, 968, 56);
+  ctx.fillStyle = 'rgba(30, 41, 59, 0.72)';
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = isEuler ? 'rgba(251, 191, 36, 0.55)' : 'rgba(148, 163, 184, 0.25)';
+  ctx.stroke();
+
+  const hx = 148, hy = 152, hr = 36;
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const ang = (Math.PI / 3) * i - Math.PI / 2;
+    const px = hx + hr * Math.cos(ang);
+    const py = hy + hr * Math.sin(ang);
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#e63946';
+  ctx.fill();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 44px "Plus Jakarta Sans", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('MATELÒGIC', 204, 167);
+
+  drawRoundedRectCanvas(ctx, 770, 114, 196, 68, 22);
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+  ctx.stroke();
+
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '700 30px "JetBrains Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(`#${repteNum}`, 868, 159);
+
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(112, 224);
+  ctx.lineTo(968, 224);
+  ctx.stroke();
+
+  drawRoundedRectCanvas(ctx, 112, 268, 856, 236, 36);
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.65)';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+  ctx.stroke();
+
+  const cols = [
+    { label: 'OBJECTIU', val: repteTarget, color: '#ffffff', cx: 255 },
+    { label: 'SOLUCIONS', val: `${trobades}/${objectiu}+`, color: '#48bfe3', cx: 540 },
+    { label: 'PUNTS', val: String(gameState.score), color: '#fbbf24', cx: 825 }
+  ];
+
+  cols.forEach((c, idx) => {
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '800 22px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(c.label, c.cx, 336);
+
+    ctx.fillStyle = c.color;
+    ctx.font = '700 66px "JetBrains Mono", monospace';
+    ctx.fillText(c.val, c.cx, 434);
+
+    if (idx < 2) {
+      const divX = idx === 0 ? 397 : 683;
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+      ctx.beginPath();
+      ctx.moveTo(divX, 306);
+      ctx.lineTo(divX, 466);
+      ctx.stroke();
+    }
+  });
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '800 24px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('RANG ASSOLIT', 120, 582);
+
+  ctx.fillStyle = isEuler ? '#fbbf24' : '#fb7185';
+  ctx.font = '900 58px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(rankName, 120, 654);
+
+  if (tutisCount > 0) {
+    drawRoundedRectCanvas(ctx, 730, 566, 234, 88, 28);
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.18)';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.6)';
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fcd34d';
+    ctx.font = '800 34px "JetBrains Mono", monospace';
+    ctx.fillText(`🌟 x${tutisCount}`, 847, 622);
+  }
+
+  drawRoundedRectCanvas(ctx, 116, 718, 848, 34, 17);
+  ctx.fillStyle = 'rgba(51, 65, 85, 0.85)';
+  ctx.fill();
+
+  if (pctBarra > 0) {
+    const fillW = Math.max(34, Math.round((848 * pctBarra) / 100));
+    drawRoundedRectCanvas(ctx, 116, 718, fillW, 34, 17);
+    const barGrad = ctx.createLinearGradient(116, 718, 116 + fillW, 718);
+    if (isEuler) {
+      barGrad.addColorStop(0, '#f59e0b');
+      barGrad.addColorStop(1, '#fde047');
+    } else {
+      barGrad.addColorStop(0, '#e63946');
+      barGrad.addColorStop(1, '#fb7185');
+    }
+    ctx.fillStyle = barGrad;
+    ctx.fill();
+  }
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '700 24px "JetBrains Mono", monospace';
+  ctx.fillText(`${pctReal}% completat`, 960, 792);
+
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+  ctx.beginPath();
+  ctx.moveTo(112, 862);
+  ctx.lineTo(968, 862);
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 26px "JetBrains Mono", monospace';
+  ctx.fillText(repteDate, 120, 932);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '800 28px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('www.matelogic.cat', 960, 932);
+
+  return canvas;
+}
+
+function showMobileCardFallback(dataUrl) {
+  const modalBox = document.querySelector('#share-modal > div');
+  if (!modalBox) return;
+
+  let preview = document.getElementById('share-generated-preview');
+  if (!preview) {
+    preview = document.createElement('div');
+    preview.id = 'share-generated-preview';
+    preview.className = 'p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-2xl flex flex-col items-center gap-2 animate-pop';
+    const visualCard = document.getElementById('share-visual-card');
+    if (visualCard && visualCard.nextSibling) {
+      modalBox.insertBefore(preview, visualCard.nextSibling);
+    } else {
+      modalBox.appendChild(preview);
+    }
+  }
+
+  preview.innerHTML = `
+    <p class="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 text-center">Mantén premuda la imatge per desar-la o compartir-la:</p>
+    <img src="${dataUrl}" alt="Targeta Matelògic" class="w-full rounded-xl shadow-md border border-slate-200 dark:border-slate-700 select-auto" style="-webkit-touch-callout: default; user-select: auto;">
+  `;
+  preview.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
 async function shareVisualCard() {
   const btn = document.getElementById('share-img-btn');
   const originalHtml = btn ? btn.innerHTML : '';
@@ -1064,195 +1258,57 @@ async function shareVisualCard() {
       btn.innerHTML = '<span>⏳</span> Generant...';
     }
 
-    const canvas = document.createElement('canvas');
-    canvas.width = 1080;
-    canvas.height = 1080;
-    const ctx = canvas.getContext('2d');
+    if (document.fonts && document.fonts.ready) {
+      await document.fonts.ready;
+    }
 
-    const trobades = gameState.solutions.length;
-    const objectiu = (DAILY_GAME && DAILY_GAME.total) ? DAILY_GAME.total : 22;
-    const pctReal = objectiu ? Math.round((trobades / objectiu) * 100) : 0;
-    const pctBarra = Math.min(pctReal, 100);
-    const isEuler = trobades > objectiu;
-    const tutisCount = gameState.solutions.filter(s => s.esTuti === true).length;
-    const rankName = document.getElementById('rank-label').innerText;
+    const canvas = buildVisualCardCanvas();
     const repteNum = DAILY_GAME ? DAILY_GAME.num : '000';
-    const repteDate = DAILY_GAME ? DAILY_GAME.data : '';
-    const repteTarget = DAILY_GAME ? String(DAILY_GAME.target) : '--';
-
-    const bgGrad = ctx.createLinearGradient(0, 0, 1080, 1080);
-    bgGrad.addColorStop(0, '#0f172a');
-    bgGrad.addColorStop(0.5, '#1e293b');
-    bgGrad.addColorStop(1, '#0f172a');
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, 1080, 1080);
-
-    drawRoundedRectCanvas(ctx, 56, 56, 968, 968, 56);
-    ctx.fillStyle = 'rgba(30, 41, 59, 0.72)';
-    ctx.fill();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = isEuler ? 'rgba(251, 191, 36, 0.55)' : 'rgba(148, 163, 184, 0.25)';
-    ctx.stroke();
-
-    const hx = 148, hy = 152, hr = 36;
-    ctx.beginPath();
-    for (let i = 0; i < 6; i++) {
-      const ang = (Math.PI / 3) * i - Math.PI / 2;
-      const px = hx + hr * Math.cos(ang);
-      const py = hy + hr * Math.sin(ang);
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
-    ctx.fillStyle = '#e63946';
-    ctx.fill();
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 44px "Plus Jakarta Sans", sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText('MATELÒGIC', 204, 167);
-
-    drawRoundedRectCanvas(ctx, 770, 114, 196, 68, 22);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
-    ctx.stroke();
-
-    ctx.fillStyle = '#cbd5e1';
-    ctx.font = '700 30px "JetBrains Mono", monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText(`#${repteNum}`, 868, 159);
-
-    // Línia separadora
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(112, 224);
-    ctx.lineTo(968, 224);
-    ctx.stroke();
-
-    drawRoundedRectCanvas(ctx, 112, 268, 856, 236, 36);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.65)';
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
-    ctx.stroke();
-
-    const cols = [
-      { label: 'OBJECTIU', val: repteTarget, color: '#ffffff', cx: 255 },
-      { label: 'SOLUCIONS', val: `${trobades}/${objectiu}+`, color: '#48bfe3', cx: 540 },
-      { label: 'PUNTS', val: String(gameState.score), color: '#fbbf24', cx: 825 }
-    ];
-
-    cols.forEach((c, idx) => {
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = '800 22px "Plus Jakarta Sans", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(c.label, c.cx, 336);
-
-      ctx.fillStyle = c.color;
-      ctx.font = '700 66px "JetBrains Mono", monospace';
-      ctx.fillText(c.val, c.cx, 434);
-
-      if (idx < 2) {
-        const divX = idx === 0 ? 397 : 683;
-        ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
-        ctx.beginPath();
-        ctx.moveTo(divX, 306);
-        ctx.lineTo(divX, 466);
-        ctx.stroke();
-      }
-    });
-
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = '800 24px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('RANG ASSOLIT', 120, 582);
-
-    ctx.fillStyle = isEuler ? '#fbbf24' : '#fb7185';
-    ctx.font = '900 58px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(rankName, 120, 654);
-
-    if (tutisCount > 0) {
-      drawRoundedRectCanvas(ctx, 730, 566, 234, 88, 28);
-      ctx.fillStyle = 'rgba(245, 158, 11, 0.18)';
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = 'rgba(245, 158, 11, 0.6)';
-      ctx.stroke();
-
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#fcd34d';
-      ctx.font = '800 34px "JetBrains Mono", monospace';
-      ctx.fillText(`🌟 x${tutisCount}`, 847, 622);
-    }
-
-    drawRoundedRectCanvas(ctx, 116, 718, 848, 34, 17);
-    ctx.fillStyle = 'rgba(51, 65, 85, 0.85)';
-    ctx.fill();
-
-    if (pctBarra > 0) {
-      const fillW = Math.max(34, Math.round((848 * pctBarra) / 100));
-      drawRoundedRectCanvas(ctx, 116, 718, fillW, 34, 17);
-      const barGrad = ctx.createLinearGradient(116, 718, 116 + fillW, 718);
-      if (isEuler) {
-        barGrad.addColorStop(0, '#f59e0b');
-        barGrad.addColorStop(1, '#fde047');
-      } else {
-        barGrad.addColorStop(0, '#e63946');
-        barGrad.addColorStop(1, '#fb7185');
-      }
-      ctx.fillStyle = barGrad;
-      ctx.fill();
-    }
-
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#cbd5e1';
-    ctx.font = '700 24px "JetBrains Mono", monospace';
-    ctx.fillText(`${pctReal}% completat`, 960, 792);
-
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
-    ctx.beginPath();
-    ctx.moveTo(112, 862);
-    ctx.lineTo(968, 862);
-    ctx.stroke();
-
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = '700 26px "JetBrains Mono", monospace';
-    ctx.fillText(repteDate, 120, 932);
-
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#e2e8f0';
-    ctx.font = '800 28px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('www.matelogic.cat', 960, 932);
+    const fileName = `matelogic-${repteNum}.png`;
+    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-    const fileName = `matelogic-${repteNum}.png`;
 
-    if (blob && navigator.canShare) {
+    if (blob && navigator.share && navigator.canShare) {
       const file = new File([blob], fileName, { type: 'image/png' });
       if (navigator.canShare({ files: [file] })) {
-        await navigator.share({
-          files: [file],
-          title: `Matelògic #${repteNum}`,
-          text: `Matelògic #${repteNum} — ${rankName} (${trobades}/${objectiu}+) 👉 https://www.matelogic.cat`
-        });
-        return;
+        try {
+          await navigator.share({
+            files: [file],
+            title: `Matelògic #${repteNum}`
+          });
+          return;
+        } catch (shareErr) {
+          if (shareErr && shareErr.name === 'AbortError') return;
+        }
       }
     }
 
-    const url = canvas.toDataURL('image/png');
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    a.click();
+    if (isMobile) {
+      showMobileCardFallback(canvas.toDataURL('image/png'));
+      return;
+    }
+
+    if (blob) {
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+    } else {
+      const a = document.createElement('a');
+      a.href = canvas.toDataURL('image/png');
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
     showToast("Targeta descarregada!", "success");
   } catch (e) {
-    if (e && e.name !== 'AbortError') {
-      showToast("No s'ha pogut generar la targeta", "error");
-    }
+    showToast("No s'ha pogut generar la targeta", "error");
   } finally {
     if (btn) {
       btn.disabled = false;
