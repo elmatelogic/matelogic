@@ -2,6 +2,7 @@ const API_URL = "https://matelogicbd.elmatelogic.workers.dev/";
 
 let DAILY_GAME = null;
 let tokens = [];
+let lastSubmittedTokens = [];
 let cursorIndex = 0;
 let usedNumbers = new Set();
 let outerPositions = [];
@@ -49,7 +50,7 @@ function getCurrentMadridDateShort() {
 
 function saveTokensSession() {
   try {
-    sessionStorage.setItem('matelogic_active_tokens', JSON.stringify({ tokens, cursorIndex }));
+    sessionStorage.setItem('matelogic_active_tokens', JSON.stringify({ tokens, cursorIndex, lastSubmittedTokens }));
   } catch (e) {}
 }
 
@@ -60,13 +61,14 @@ function loadTokensSession() {
       const parsed = JSON.parse(raw);
       tokens = parsed.tokens || [];
       cursorIndex = parsed.cursorIndex || 0;
+      lastSubmittedTokens = parsed.lastSubmittedTokens || [];
     }
   } catch (e) {}
 }
 
 function clearTokensSession() {
   try {
-    sessionStorage.removeItem('matelogic_active_tokens');
+    sessionStorage.setItem('matelogic_active_tokens', JSON.stringify({ tokens: [], cursorIndex: 0, lastSubmittedTokens }));
   } catch (e) {}
 }
 
@@ -177,7 +179,10 @@ async function initUI() {
     const res = await fetch(`${API_URL}api/repte?t=${Date.now()}`, { cache: 'no-store' });
     DAILY_GAME = await res.json();
     const newChallengeId = `matelogic_d${DAILY_GAME.num}_t${DAILY_GAME.target}`;
-    if (CURRENT_CHALLENGE_ID && CURRENT_CHALLENGE_ID !== newChallengeId) clearTokensSession();
+    if (CURRENT_CHALLENGE_ID && CURRENT_CHALLENGE_ID !== newChallengeId) {
+      lastSubmittedTokens = [];
+      clearTokensSession();
+    }
     CURRENT_CHALLENGE_ID = newChallengeId;
     cleanOldProgress(DAILY_GAME.num);
     outerPositions = [...DAILY_GAME.outer];
@@ -207,6 +212,7 @@ async function initUI() {
 
     if (!eventsInitialized) {
       setupDeleteEvents();
+      setupDisplaySwipeEvents();
       setupBackdropCloseEvents();
       eventsInitialized = true;
     }
@@ -344,6 +350,30 @@ function evaluateExpression() {
   }
 }
 
+function updateRecallButton() {
+  const recallBtn = document.getElementById('recall-last-btn');
+  if (!recallBtn) return;
+  if (tokens.length === 0 && Array.isArray(lastSubmittedTokens) && lastSubmittedTokens.length > 0) {
+    recallBtn.classList.remove('hidden');
+  } else {
+    recallBtn.classList.add('hidden');
+  }
+}
+
+function recallLastExpression() {
+  if (!Array.isArray(lastSubmittedTokens) || lastSubmittedTokens.length === 0) return;
+  tokens = lastSubmittedTokens.map(t => ({ ...t }));
+  cursorIndex = tokens.length;
+  renderOuterHexagons();
+  updateDisplay();
+}
+
+function handleDisplayDoubleClick() {
+  if (tokens.length === 0 && Array.isArray(lastSubmittedTokens) && lastSubmittedTokens.length > 0) {
+    recallLastExpression();
+  }
+}
+
 function updateDisplay() {
   const container = document.getElementById('display-tokens');
   container.innerHTML = '';
@@ -405,6 +435,7 @@ function updateDisplay() {
     }
   }
 
+  updateRecallButton();
   saveTokensSession();
   setTimeout(() => {
     const cEl = document.getElementById('display-cursor-el');
@@ -598,6 +629,35 @@ function setupDeleteEvents() {
   btn.addEventListener('touchend', (e) => { e.preventDefault(); endPress(e); }, { passive: false });
 }
 
+function setupDisplaySwipeEvents() {
+  const displayEl = document.getElementById('display-container');
+  if (!displayEl) return;
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let startScrollLeft = 0;
+
+  displayEl.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) return;
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+    startScrollLeft = displayEl.scrollLeft;
+  }, { passive: true });
+
+  displayEl.addEventListener('touchend', (e) => {
+    if (e.changedTouches.length !== 1 || tokens.length === 0) return;
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    const dy = e.changedTouches[0].clientY - touchStartY;
+    const scrollMoved = Math.abs(displayEl.scrollLeft - startScrollLeft) > 8;
+
+    if (!scrollMoved && dx < -48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      if (cursorIndex === 0 && tokens.length > 0) {
+        cursorIndex = tokens.length;
+      }
+      handleDelete();
+    }
+  }, { passive: true });
+}
+
 function setupBackdropCloseEvents() {
   document.querySelectorAll('[id$="-modal"]').forEach(modal => {
     modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(modal.id); });
@@ -678,6 +738,7 @@ async function handleSubmit() {
     return;
   }
 
+  lastSubmittedTokens = tokens.map(t => ({ ...t }));
   const rawExpr = tokens.map(t => t.val).join('');
   const usedValuesSnapshot = new Set(
     tokens.filter(t => t.type === 'num').map(t => parseInt(t.val, 10))
@@ -1251,7 +1312,7 @@ function buildVerticalStoryCanvasSync() {
   ];
 
   boardHexes.forEach((h) => {
-    const fill = h.isCenter ? '#e63946' : '#48bfe3';
+    const fill = h.isCenter ? '#e63946' : '#38b2d6';
     const shadow = h.isCenter ? 'rgba(230, 57, 70, 0.36)' : palette.hexOuterShadow;
     drawHexagonCanvas(ctx, h.x, h.y, hexR, fill, shadow);
 
