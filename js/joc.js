@@ -247,7 +247,7 @@ function flashUsedHexagons(usedValuesSet) {
         btn.classList.remove('hex-reward');
         void btn.offsetWidth;
         btn.classList.add('hex-reward');
-        setTimeout(() => btn.classList.remove('hex-reward'), 720);
+        setTimeout(() => btn.classList.remove('hex-reward'), 430);
       }
     }
   });
@@ -258,7 +258,7 @@ function flashUsedHexagons(usedValuesSet) {
       centerBtn.classList.remove('hex-reward');
       void centerBtn.offsetWidth;
       centerBtn.classList.add('hex-reward');
-      setTimeout(() => centerBtn.classList.remove('hex-reward'), 720);
+      setTimeout(() => centerBtn.classList.remove('hex-reward'), 430);
     }
   }
 }
@@ -1141,12 +1141,12 @@ function drawRoundedRectCanvas(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function drawHexagonCanvas(ctx, cx, cy, r, fillStyle, shadowColor) {
+function drawHexagonCanvas(ctx, cx, cy, r, fillStyle, shadowColor, scaleFactor = 1) {
   ctx.save();
   if (shadowColor) {
     ctx.shadowColor = shadowColor;
-    ctx.shadowBlur = 22;
-    ctx.shadowOffsetY = 9;
+    ctx.shadowBlur = 22 * scaleFactor;
+    ctx.shadowOffsetY = 9 * scaleFactor;
   }
   ctx.beginPath();
   for (let i = 0; i < 6; i++) {
@@ -1162,10 +1162,23 @@ function drawHexagonCanvas(ctx, cx, cy, r, fillStyle, shadowColor) {
   ctx.restore();
 }
 
+function shouldUseCompactStoryResolution() {
+  const lowMem = typeof navigator !== 'undefined' && typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 4;
+  const conn = typeof navigator !== 'undefined' && navigator.connection;
+  const saveData = !!(conn && conn.saveData);
+  const slowNet = !!(conn && conn.effectiveType && ['slow-2g', '2g', '3g'].includes(conn.effectiveType));
+  return lowMem || saveData || slowNet;
+}
+
 function buildVerticalStoryCanvasSync() {
+  const compact = shouldUseCompactStoryResolution();
+  const w = compact ? 720 : 1080;
+  const h = compact ? 1280 : 1920;
+  const s = w / 1080;
+
   const canvas = document.createElement('canvas');
-  canvas.width = 1080;
-  canvas.height = 1920;
+  canvas.width = w;
+  canvas.height = h;
   const ctx = canvas.getContext('2d');
 
   const isDark = document.documentElement.classList.contains('dark');
@@ -1176,7 +1189,7 @@ function buildVerticalStoryCanvasSync() {
   const pctReal = objectiu ? Math.round((trobades / objectiu) * 100) : 0;
   const pctBarra = Math.min(pctReal, 100);
   const isEuler = trobades > objectiu;
-  const tutisCount = gameState.solutions.filter(s => s.esTuti === true).length;
+  const tutisCount = gameState.solutions.filter(st => st.esTuti === true).length;
   const rankName = document.getElementById('rank-label').innerText;
   const repteNum = DAILY_GAME ? DAILY_GAME.num : '000';
   const repteDate = DAILY_GAME ? DAILY_GAME.data : '';
@@ -1196,7 +1209,6 @@ function buildVerticalStoryCanvasSync() {
     pillText: '#f1f5f9',
     titleText: '#ffffff',
     subText: '#94a3b8',
-    divider: '#334155',
     boardBg: '#0f172a',
     boardBorder: '#1e293b',
     metricBg: '#0f172a',
@@ -1223,7 +1235,6 @@ function buildVerticalStoryCanvasSync() {
     pillText: '#0f172a',
     titleText: '#0f172a',
     subText: '#64748b',
-    divider: '#e2e8f0',
     boardBg: '#f8fafc',
     boardBorder: '#eef2f6',
     metricBg: '#f8fafc',
@@ -1243,63 +1254,63 @@ function buildVerticalStoryCanvasSync() {
   };
 
   ctx.fillStyle = palette.outerBg;
-  ctx.fillRect(0, 0, 1080, 1920);
+  ctx.fillRect(0, 0, w, h);
 
   ctx.save();
-  drawRoundedRectCanvas(ctx, 56, 68, 968, 1784, 64);
+  drawRoundedRectCanvas(ctx, 56 * s, 68 * s, 968 * s, 1784 * s, 64 * s);
   ctx.shadowColor = palette.cardShadow;
-  ctx.shadowBlur = 44;
-  ctx.shadowOffsetY = 18;
+  ctx.shadowBlur = 44 * s;
+  ctx.shadowOffsetY = 18 * s;
   ctx.fillStyle = palette.cardBg;
   ctx.fill();
   ctx.restore();
 
-  drawRoundedRectCanvas(ctx, 56, 68, 968, 1784, 64);
-  ctx.lineWidth = 4;
+  drawRoundedRectCanvas(ctx, 56 * s, 68 * s, 968 * s, 1784 * s, 64 * s);
+  ctx.lineWidth = 4 * s;
   ctx.strokeStyle = palette.cardBorder;
   ctx.stroke();
 
   if (logoImg && logoImg.complete && logoImg.naturalWidth > 0) {
-    const targetH = 98;
+    const targetH = 98 * s;
     const targetW = Math.round((logoImg.naturalWidth / logoImg.naturalHeight) * targetH);
-    ctx.drawImage(logoImg, 118, 126, targetW, targetH);
+    ctx.drawImage(logoImg, 118 * s, 126 * s, targetW, targetH);
   } else {
-    drawHexagonCanvas(ctx, 162, 175, 40, '#e63946', 'rgba(230, 57, 70, 0.25)');
+    drawHexagonCanvas(ctx, 162 * s, 175 * s, 40 * s, '#e63946', 'rgba(230, 57, 70, 0.25)', s);
     ctx.fillStyle = palette.titleText;
-    ctx.font = '900 48px "Plus Jakarta Sans", sans-serif';
+    ctx.font = `900 ${48 * s}px "Plus Jakarta Sans", sans-serif`;
     ctx.textAlign = 'left';
-    ctx.fillText('MATELÒGIC', 224, 192);
+    ctx.fillText('MATELÒGIC', 224 * s, 192 * s);
   }
 
-  drawRoundedRectCanvas(ctx, 738, 134, 226, 82, 24);
+  drawRoundedRectCanvas(ctx, 738 * s, 134 * s, 226 * s, 82 * s, 24 * s);
   ctx.fillStyle = palette.pillBg;
   ctx.fill();
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 3 * s;
   ctx.strokeStyle = palette.pillBorder;
   ctx.stroke();
 
   ctx.fillStyle = palette.pillText;
-  ctx.font = '800 34px "JetBrains Mono", monospace';
+  ctx.font = `800 ${34 * s}px "JetBrains Mono", monospace`;
   ctx.textAlign = 'center';
-  ctx.fillText(`#${repteNum}`, 851, 187);
+  ctx.fillText(`#${repteNum}`, 851 * s, 187 * s);
 
   ctx.fillStyle = palette.subText;
-  ctx.font = '700 26px "Plus Jakarta Sans", sans-serif';
+  ctx.font = `700 ${26 * s}px "Plus Jakarta Sans", sans-serif`;
   ctx.textAlign = 'left';
-  ctx.fillText(`REPTE DIARI  ·  ${repteDate}`, 122, 274);
+  ctx.fillText(`REPTE DIARI  ·  ${repteDate}`, 122 * s, 274 * s);
 
-  drawRoundedRectCanvas(ctx, 116, 322, 848, 434, 44);
+  drawRoundedRectCanvas(ctx, 116 * s, 322 * s, 848 * s, 434 * s, 44 * s);
   ctx.fillStyle = palette.boardBg;
   ctx.fill();
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 3 * s;
   ctx.strokeStyle = palette.boardBorder;
   ctx.stroke();
 
-  const hexR = 78;
-  const dx = 152;
-  const dy = 132;
-  const cxBase = 540;
-  const cyBase = 539;
+  const hexR = 78 * s;
+  const dx = 152 * s;
+  const dy = 132 * s;
+  const cxBase = 540 * s;
+  const cyBase = 539 * s;
 
   const boardHexes = [
     { x: cxBase - dx / 2, y: cyBase - dy, val: outerDigits[0], isCenter: false },
@@ -1311,92 +1322,92 @@ function buildVerticalStoryCanvasSync() {
     { x: cxBase + dx / 2, y: cyBase + dy, val: outerDigits[5], isCenter: false }
   ];
 
-  boardHexes.forEach((h) => {
-    const fill = h.isCenter ? '#e63946' : '#38b2d6';
-    const shadow = h.isCenter ? 'rgba(230, 57, 70, 0.36)' : palette.hexOuterShadow;
-    drawHexagonCanvas(ctx, h.x, h.y, hexR, fill, shadow);
+  boardHexes.forEach((hexItem) => {
+    const fill = hexItem.isCenter ? '#e63946' : '#38b2d6';
+    const shadow = hexItem.isCenter ? 'rgba(230, 57, 70, 0.36)' : palette.hexOuterShadow;
+    drawHexagonCanvas(ctx, hexItem.x, hexItem.y, hexR, fill, shadow, s);
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = '800 62px "JetBrains Mono", monospace';
+    ctx.font = `800 ${62 * s}px "JetBrains Mono", monospace`;
     ctx.textAlign = 'center';
-    ctx.fillText(h.val, h.x, h.y + 21);
+    ctx.fillText(hexItem.val, hexItem.x, hexItem.y + 21 * s);
   });
 
-  drawRoundedRectCanvas(ctx, 116, 792, 848, 224, 38);
+  drawRoundedRectCanvas(ctx, 116 * s, 792 * s, 848 * s, 224 * s, 38 * s);
   ctx.fillStyle = palette.metricBg;
   ctx.fill();
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 3 * s;
   ctx.strokeStyle = palette.metricBorder;
   ctx.stroke();
 
   const cols = [
-    { label: 'OBJECTIU', val: repteTarget, color: palette.metricValPrimary, cx: 258 },
-    { label: 'SOLUCIONS', val: `${trobades}/${objectiu}+`, color: palette.metricValAccent, cx: 540 },
-    { label: 'PUNTS', val: String(gameState.score), color: palette.metricValPrimary, cx: 822 }
+    { label: 'OBJECTIU', val: repteTarget, color: palette.metricValPrimary, cx: 258 * s },
+    { label: 'SOLUCIONS', val: `${trobades}/${objectiu}+`, color: palette.metricValAccent, cx: 540 * s },
+    { label: 'PUNTS', val: String(gameState.score), color: palette.metricValPrimary, cx: 822 * s }
   ];
 
   cols.forEach((c, idx) => {
     ctx.fillStyle = palette.subText;
-    ctx.font = '800 23px "Plus Jakarta Sans", sans-serif';
+    ctx.font = `800 ${23 * s}px "Plus Jakarta Sans", sans-serif`;
     ctx.textAlign = 'center';
-    ctx.fillText(c.label, c.cx, 858);
+    ctx.fillText(c.label, c.cx, 858 * s);
 
     ctx.fillStyle = c.color;
-    ctx.font = '800 64px "JetBrains Mono", monospace';
-    ctx.fillText(c.val, c.cx, 954);
+    ctx.font = `800 ${64 * s}px "JetBrains Mono", monospace`;
+    ctx.fillText(c.val, c.cx, 954 * s);
 
     if (idx < 2) {
-      const divX = idx === 0 ? 399 : 681;
-      ctx.strokeStyle = palette.divider;
-      ctx.lineWidth = 3;
+      const divX = idx === 0 ? 399 * s : 681 * s;
+      ctx.strokeStyle = palette.metricBorder;
+      ctx.lineWidth = 3 * s;
       ctx.beginPath();
-      ctx.moveTo(divX, 826);
-      ctx.lineTo(divX, 982);
+      ctx.moveTo(divX, 826 * s);
+      ctx.lineTo(divX, 982 * s);
       ctx.stroke();
     }
   });
 
-  drawRoundedRectCanvas(ctx, 116, 1048, 848, 178, 36);
+  drawRoundedRectCanvas(ctx, 116 * s, 1048 * s, 848 * s, 178 * s, 36 * s);
   ctx.fillStyle = palette.rankBg;
   ctx.fill();
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 3 * s;
   ctx.strokeStyle = palette.rankBorder;
   ctx.stroke();
 
   ctx.textAlign = 'left';
   ctx.fillStyle = palette.subText;
-  ctx.font = '800 23px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('RANG ASSOLIT', 156, 1104);
+  ctx.font = `800 ${23 * s}px "Plus Jakarta Sans", sans-serif`;
+  ctx.fillText('RANG ASSOLIT', 156 * s, 1104 * s);
 
   ctx.fillStyle = palette.rankText;
-  ctx.font = '900 58px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(rankName, 156, 1178);
+  ctx.font = `900 ${58 * s}px "Plus Jakarta Sans", sans-serif`;
+  ctx.fillText(rankName, 156 * s, 1178 * s);
 
-  drawRoundedRectCanvas(ctx, 116, 1258, 848, 134, 34);
+  drawRoundedRectCanvas(ctx, 116 * s, 1258 * s, 848 * s, 134 * s, 34 * s);
   ctx.fillStyle = palette.tutiBg;
   ctx.fill();
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 3 * s;
   ctx.strokeStyle = palette.tutiBorder;
   ctx.stroke();
 
   ctx.textAlign = 'left';
   ctx.fillStyle = palette.tutiLabel;
-  ctx.font = '800 29px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(tutisCount > 0 ? '🌟 TUTIS DESCOBERTS' : '☆ REPTE TUTI (7 XIFRES)', 156, 1335);
+  ctx.font = `800 ${29 * s}px "Plus Jakarta Sans", sans-serif`;
+  ctx.fillText(tutisCount > 0 ? '🌟 TUTIS DESCOBERTS' : '☆ REPTE TUTI (7 XIFRES)', 156 * s, 1335 * s);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = palette.tutiVal;
-  ctx.font = '800 36px "JetBrains Mono", monospace';
-  ctx.fillText(tutisCount > 0 ? `x${tutisCount}` : '0', 924, 1337);
+  ctx.font = `800 ${36 * s}px "JetBrains Mono", monospace`;
+  ctx.fillText(tutisCount > 0 ? `x${tutisCount}` : '0', 924 * s, 1337 * s);
 
-  drawRoundedRectCanvas(ctx, 116, 1432, 848, 32, 16);
+  drawRoundedRectCanvas(ctx, 116 * s, 1432 * s, 848 * s, 32 * s, 16 * s);
   ctx.fillStyle = palette.barTrack;
   ctx.fill();
 
   if (pctBarra > 0) {
-    const fillW = Math.max(32, Math.round((848 * pctBarra) / 100));
-    drawRoundedRectCanvas(ctx, 116, 1432, fillW, 32, 16);
-    const barGrad = ctx.createLinearGradient(116, 1432, 116 + fillW, 1432);
+    const fillW = Math.max(32 * s, Math.round((848 * s * pctBarra) / 100));
+    drawRoundedRectCanvas(ctx, 116 * s, 1432 * s, fillW, 32 * s, 16 * s);
+    const barGrad = ctx.createLinearGradient(116 * s, 1432 * s, 116 * s + fillW, 1432 * s);
     if (isEuler) {
       barGrad.addColorStop(0, '#f59e0b');
       barGrad.addColorStop(1, '#fbbf24');
@@ -1410,11 +1421,11 @@ function buildVerticalStoryCanvasSync() {
 
   ctx.textAlign = 'right';
   ctx.fillStyle = palette.subText;
-  ctx.font = '700 25px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(`${pctReal}% de la meta diària`, 960, 1504);
+  ctx.font = `700 ${25 * s}px "Plus Jakarta Sans", sans-serif`;
+  ctx.fillText(`${pctReal}% de la meta diària`, 960 * s, 1504 * s);
 
-  drawRoundedRectCanvas(ctx, 116, 1546, 848, 244, 44);
-  const ctaGrad = ctx.createLinearGradient(116, 1546, 964, 1790);
+  drawRoundedRectCanvas(ctx, 116 * s, 1546 * s, 848 * s, 244 * s, 44 * s);
+  const ctaGrad = ctx.createLinearGradient(116 * s, 1546 * s, 964 * s, 1790 * s);
   ctaGrad.addColorStop(0, '#e63946');
   ctaGrad.addColorStop(1, '#d62839');
   ctx.fillStyle = ctaGrad;
@@ -1422,16 +1433,16 @@ function buildVerticalStoryCanvasSync() {
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffffff';
-  ctx.font = '900 42px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText("T'atreveixes a superar-me?", 540, 1630);
+  ctx.font = `900 ${42 * s}px "Plus Jakarta Sans", sans-serif`;
+  ctx.fillText("T'atreveixes a superar-me?", 540 * s, 1630 * s);
 
-  drawRoundedRectCanvas(ctx, 230, 1666, 620, 74, 37);
+  drawRoundedRectCanvas(ctx, 230 * s, 1666 * s, 620 * s, 74 * s, 37 * s);
   ctx.fillStyle = palette.ctaUrlBg;
   ctx.fill();
 
   ctx.fillStyle = '#ffffff';
-  ctx.font = '800 30px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('Juga gratis a www.matelogic.cat', 540, 1714);
+  ctx.font = `800 ${30 * s}px "Plus Jakarta Sans", sans-serif`;
+  ctx.fillText('Juga gratis a www.matelogic.cat', 540 * s, 1714 * s);
 
   return canvas;
 }
