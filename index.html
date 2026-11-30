@@ -779,63 +779,63 @@
   </div>
 
   <div id="share-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-sm w-full p-5 shadow-2xl flex flex-col gap-3.5 text-center animate-pop max-h-[92vh] overflow-y-auto display-scroll">
-      <div class="flex items-center justify-between">
+    <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-sm w-full p-5 shadow-2xl flex flex-col gap-3.5 text-center animate-pop max-h-[92vh] overflow-y-auto display-scroll border border-slate-200/80 dark:border-slate-700/80">
+      <div class="flex items-center justify-between shrink-0">
         <h3 class="text-lg font-black text-slate-900 dark:text-white">Comparteix el teu progrés</h3>
         <button onclick="closeModal('share-modal')" aria-label="Tancar" class="w-7 h-7 flex items-center justify-center rounded-full bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 text-sm font-bold">✕</button>
       </div>
 
-      <div id="share-visual-card" class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white p-4 shadow-lg border border-slate-700/80 flex flex-col gap-3 text-left">
-        <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
-          <div class="flex items-center gap-2">
-            <img src="./favicon.png?v=4" alt="" class="w-6 h-6 object-contain">
-            <span class="font-black tracking-tight text-sm text-white">MATELÒGIC</span>
+      <div id="share-visual-card" class="shrink-0 relative overflow-hidden rounded-2xl bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white p-4 shadow-sm border border-slate-200 dark:border-slate-700/80 flex flex-col gap-3 text-left transition-colors">
+        <div class="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-700/70 pb-2.5">
+          <div class="flex items-center">
+            <img src="./img/logo.png" alt="Matelògic" class="block dark:hidden h-6 w-auto object-contain">
+            <img src="./img/logo-fosc.png" alt="Matelògic" class="hidden dark:block h-6 w-auto object-contain">
           </div>
-          <span id="share-modal-num" class="font-mono text-xs font-bold text-slate-300 bg-slate-800/90 px-2 py-0.5 rounded-md border border-slate-700">#000</span>
+          <span id="share-modal-num" class="font-mono text-xs font-bold text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 px-2.5 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">#000</span>
         </div>
 
-        <div class="grid grid-cols-3 gap-2 text-center bg-slate-800/60 rounded-xl p-2.5 border border-slate-700/50">
+        <div class="grid grid-cols-3 gap-2 text-center bg-white dark:bg-slate-800/80 rounded-xl p-2.5 border border-slate-200/80 dark:border-slate-700/60 shadow-2xs">
           <div>
             <span class="text-[9px] uppercase tracking-wider text-slate-400 font-bold block">Objectiu</span>
-            <span id="share-modal-target" class="font-mono font-black text-xl text-white">0</span>
+            <span id="share-modal-target" class="font-mono font-black text-xl text-slate-900 dark:text-white">0</span>
           </div>
-          <div class="border-x border-slate-700/60">
+          <div class="border-x border-slate-100 dark:border-slate-700/60">
             <span class="text-[9px] uppercase tracking-wider text-slate-400 font-bold block">Solucions</span>
-            <span class="font-mono font-black text-xl text-brand-blue"><span id="share-modal-count">0</span><span class="text-xs text-slate-400">/<span id="share-modal-total">0</span>+</span></span>
+            <span class="font-mono font-black text-xl text-brand-red"><span id="share-modal-count">0</span><span class="text-xs text-slate-400">/<span id="share-modal-total">0</span>+</span></span>
           </div>
           <div>
             <span class="text-[9px] uppercase tracking-wider text-slate-400 font-bold block">Punts</span>
-            <span id="share-modal-score" class="font-mono font-black text-xl text-amber-400">0</span>
+            <span id="share-modal-score" class="font-mono font-black text-xl text-slate-900 dark:text-amber-400">0</span>
           </div>
         </div>
 
         <div class="flex items-center justify-between px-1">
           <div>
-            <span class="text-[9px] uppercase tracking-wider text-slate-400 font-bold block">Rang assolit</span>
-            <span id="share-modal-rank" class="font-extrabold text-base text-rose-400">Principiant</span>
+            <span class="text-[9px] uppercase tracking-wider text-slate-400 font-bold block">Rang actual</span>
+            <span id="share-modal-rank" class="font-extrabold text-base text-brand-red dark:text-rose-400">Principiant</span>
           </div>
           <div class="text-right">
-            <span class="text-[9px] uppercase tracking-wider text-amber-300/80 font-bold block">Tutis</span>
+            <span class="text-[9px] uppercase tracking-wider text-slate-400 font-bold block">Tutis</span>
             <span id="share-modal-tutis" class="font-mono font-black text-sm text-slate-400">☆ 0</span>
           </div>
         </div>
 
-        <div class="w-full bg-slate-700/70 h-2 rounded-full overflow-hidden">
-          <div id="share-card-bar" class="h-full bg-gradient-to-r from-brand-red to-rose-400 rounded-full" style="width: 0%;"></div>
+        <div class="w-full bg-slate-200 dark:bg-slate-700/70 h-2 rounded-full overflow-hidden">
+          <div id="share-card-bar" class="h-full bg-gradient-to-r from-brand-red to-rose-400 rounded-full transition-all duration-300" style="width: 0%;"></div>
         </div>
 
         <div class="flex justify-between items-center text-[9.5px] text-slate-400 pt-0.5">
           <span id="share-modal-date" class="font-mono">--/--/----</span>
-          <span class="font-bold text-slate-300">www.matelogic.cat</span>
+          <span class="font-bold text-slate-500 dark:text-slate-300">www.matelogic.cat</span>
         </div>
       </div>
 
-      <div class="bg-slate-100/70 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 py-2 px-3 rounded-xl flex items-center justify-between">
+      <div class="shrink-0 bg-slate-100/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 py-2 px-3 rounded-xl flex items-center justify-between">
         <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Proper repte en:</span>
         <span id="countdown-timer" class="font-mono font-bold text-sm text-brand-red">--:--:--</span>
       </div>
 
-      <div class="grid grid-cols-2 gap-2">
+      <div class="shrink-0 grid grid-cols-2 gap-2">
         <button onclick="copyShareText()" id="copy-btn" class="w-full py-2.5 px-3 rounded-xl bg-brand-red text-white font-bold text-xs shadow-md active:scale-98 transition-transform flex items-center justify-center gap-1.5">
           <span>📋</span> Copiar text
         </button>
@@ -844,11 +844,11 @@
         </button>
       </div>
 
-      <a href="https://whatsapp.com/channel/0029VbEJjj52ER6aLQplZp2Z" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 font-bold text-xs flex items-center justify-center gap-2 transition-colors shadow-sm">
+      <a href="https://whatsapp.com/channel/0029VbEJjj52ER6aLQplZp2Z" target="_blank" rel="noopener noreferrer" class="shrink-0 w-full py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 font-bold text-xs flex items-center justify-center gap-2 transition-colors shadow-sm">
         <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2ZM12.05 20.16C10.57 20.16 9.12 19.76 7.85 19.01L7.55 18.83L4.43 19.65L5.26 16.61L5.06 16.29C4.24 14.98 3.8 13.47 3.8 11.91C3.8 7.37 7.5 3.67 12.05 3.67C14.25 3.67 16.32 4.53 17.87 6.09C19.42 7.65 20.28 9.72 20.28 11.92C20.28 16.46 16.58 20.16 12.05 20.16ZM16.56 14.39C16.31 14.26 15.09 13.66 14.86 13.58C14.64 13.49 14.47 13.45 14.31 13.7C14.14 13.95 13.66 14.52 13.52 14.69C13.37 14.85 13.22 14.88 12.97 14.75C12.72 14.63 11.92 14.36 10.97 13.52C10.23 12.86 9.73 12.05 9.58 11.8C9.44 11.55 9.57 11.41 9.69 11.29C9.8 11.18 9.94 11 10.06 10.86C10.19 10.72 10.23 10.62 10.31 10.45C10.39 10.28 10.35 10.14 10.29 10.01C10.23 9.89 9.73 8.66 9.53 8.16C9.33 7.67 9.12 7.74 8.97 7.73C8.83 7.72 8.66 7.72 8.5 7.72C8.33 7.72 8.06 7.78 7.83 8.03C7.6 8.28 6.96 8.88 6.96 10.1C6.96 11.32 7.85 12.49 7.97 12.66C8.1 12.83 9.72 15.33 12.2 16.4C12.79 16.65 13.25 16.81 13.61 16.92C14.2 17.11 14.74 17.08 15.17 17.02C15.64 16.95 16.63 16.42 16.83 15.85C17.04 15.27 17.04 14.79 16.98 14.69C16.92 14.59 16.76 14.52 16.56 14.39Z"/></svg>
         Canal de WhatsApp
       </a>
-      <div class="border-t border-slate-100 dark:border-slate-700/60 pt-2 text-center w-full">
+      <div class="shrink-0 border-t border-slate-100 dark:border-slate-700/60 pt-2 text-center w-full">
         <p class="text-[11px] text-slate-500 dark:text-slate-400">Dubtes o suggeriments? <a href="mailto:hola@matelogic.cat" class="text-brand-red font-bold hover:underline">hola@matelogic.cat</a></p>
       </div>
     </div>
