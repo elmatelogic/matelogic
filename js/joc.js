@@ -10,6 +10,8 @@ let CURRENT_CHALLENGE_ID = "";
 let countdownInterval = null;
 let eventsInitialized = false;
 let assistMode = localStorage.getItem('matelogic_assist') === 'true';
+let CACHED_LOGO_LIGHT = null;
+let CACHED_LOGO_DARK = null;
 
 const LOCAL_DATE_FORMATTER = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Europe/Madrid',
@@ -17,6 +19,27 @@ const LOCAL_DATE_FORMATTER = new Intl.DateTimeFormat('en-CA', {
   month: '2-digit',
   day: '2-digit'
 });
+
+function preloadShareAssets() {
+  if (!CACHED_LOGO_LIGHT) {
+    const imgLight = new Image();
+    imgLight.crossOrigin = 'anonymous';
+    imgLight.onload = () => { CACHED_LOGO_LIGHT = imgLight; };
+    imgLight.src = './img/logo.png';
+  }
+  if (!CACHED_LOGO_DARK) {
+    const imgDark = new Image();
+    imgDark.crossOrigin = 'anonymous';
+    imgDark.onload = () => { CACHED_LOGO_DARK = imgDark; };
+    imgDark.src = './img/logo-fosc.png';
+  }
+  if (document.fonts && document.fonts.load) {
+    try {
+      document.fonts.load('900 54px "Plus Jakarta Sans"');
+      document.fonts.load('800 68px "JetBrains Mono"');
+    } catch (e) {}
+  }
+}
 
 function getCurrentMadridDateShort() {
   const [y, m, d] = LOCAL_DATE_FORMATTER.format(new Date()).split('-');
@@ -145,6 +168,7 @@ function printWorksheet() {
 
 async function initUI() {
   try {
+    preloadShareAssets();
     const initialTheme = localStorage.getItem('matelogic_theme') || 'system';
     updateThemeUI(initialTheme);
     setAssistMode(assistMode);
@@ -975,15 +999,13 @@ function updateCountdown() {
 function openModal(id) {
   document.body.classList.add('overflow-hidden');
   if (id === 'share-modal') {
+    preloadShareAssets();
     const trobades = gameState.solutions.length;
     const total = DAILY_GAME ? DAILY_GAME.total : 22;
     const pctReal = total ? Math.round((trobades / total) * 100) : 0;
     const pctBarra = Math.min(pctReal, 100);
     const isEuler = trobades > total;
     const tutisCount = gameState.solutions.filter(s => s.esTuti === true).length;
-
-    const existingPreview = document.getElementById('share-generated-preview');
-    if (existingPreview) existingPreview.remove();
 
     document.getElementById('share-modal-num').innerText = `#${DAILY_GAME ? DAILY_GAME.num : '001'}`;
     document.getElementById('share-modal-target').innerText = DAILY_GAME ? DAILY_GAME.target : 0;
@@ -995,14 +1017,14 @@ function openModal(id) {
     const shareRankEl = document.getElementById('share-modal-rank');
     shareRankEl.innerText = document.getElementById('rank-label').innerText;
     shareRankEl.className = isEuler
-      ? "font-extrabold text-base text-amber-400"
-      : "font-extrabold text-base text-rose-400";
+      ? "font-extrabold text-base text-amber-500 dark:text-amber-400"
+      : "font-extrabold text-base text-brand-red dark:text-rose-400";
 
     const tutisText = document.getElementById('share-modal-tutis');
     if (tutisText) {
       if (tutisCount > 0) {
         tutisText.innerText = `🌟 x${tutisCount}`;
-        tutisText.className = "font-mono font-black text-sm text-amber-300";
+        tutisText.className = "font-mono font-black text-sm text-amber-600 dark:text-amber-300";
       } else {
         tutisText.innerText = "☆ 0";
         tutisText.className = "font-mono font-bold text-sm text-slate-400";
@@ -1013,8 +1035,8 @@ function openModal(id) {
     if (shareCardBar) {
       shareCardBar.style.width = `${pctBarra}%`;
       shareCardBar.className = isEuler
-        ? "h-full bg-gradient-to-r from-amber-400 to-yellow-300 rounded-full"
-        : "h-full bg-gradient-to-r from-brand-red to-rose-400 rounded-full";
+        ? "h-full bg-gradient-to-r from-amber-400 to-yellow-300 rounded-full transition-all duration-300"
+        : "h-full bg-gradient-to-r from-brand-red to-rose-400 rounded-full transition-all duration-300";
     }
     
     updateCountdown();
@@ -1078,23 +1100,14 @@ function drawHexagonCanvas(ctx, cx, cy, r, fillStyle, shadowColor) {
   ctx.restore();
 }
 
-function loadBrandLogoImage() {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = './img/logo.png';
-  });
-}
-
-async function buildVerticalStoryCanvas() {
+function buildVerticalStoryCanvasSync() {
   const canvas = document.createElement('canvas');
   canvas.width = 1080;
   canvas.height = 1920;
   const ctx = canvas.getContext('2d');
 
-  const logoImg = await loadBrandLogoImage();
+  const isDark = document.documentElement.classList.contains('dark');
+  const logoImg = isDark ? (CACHED_LOGO_DARK || CACHED_LOGO_LIGHT) : CACHED_LOGO_LIGHT;
 
   const trobades = gameState.solutions.length;
   const objectiu = (DAILY_GAME && DAILY_GAME.total) ? DAILY_GAME.total : 22;
@@ -1111,53 +1124,103 @@ async function buildVerticalStoryCanvas() {
     ? DAILY_GAME.outer.map(String)
     : ['-', '-', '-', '-', '-', '-'];
 
-  ctx.fillStyle = '#f8fafc';
+  const palette = isDark ? {
+    outerBg: '#0f172a',
+    cardBg: '#1e293b',
+    cardBorder: isEuler ? '#fbbf24' : '#334155',
+    cardShadow: 'rgba(0, 0, 0, 0.45)',
+    pillBg: '#0f172a',
+    pillBorder: '#334155',
+    pillText: '#e2e8f0',
+    titleText: '#ffffff',
+    subText: '#94a3b8',
+    divider: '#334155',
+    metricBg: '#0f172a',
+    metricBorder: '#334155',
+    metricValPrimary: '#ffffff',
+    metricValAccent: '#fb7185',
+    rankBg: isEuler ? 'rgba(245, 158, 11, 0.14)' : 'rgba(230, 57, 70, 0.14)',
+    rankBorder: isEuler ? 'rgba(251, 191, 36, 0.5)' : 'rgba(251, 113, 133, 0.35)',
+    rankText: isEuler ? '#fbbf24' : '#fb7185',
+    tutiBg: tutisCount > 0 ? 'rgba(245, 158, 11, 0.2)' : '#0f172a',
+    tutiBorder: tutisCount > 0 ? '#f59e0b' : '#334155',
+    tutiLabel: tutisCount > 0 ? '#fde68a' : '#94a3b8',
+    tutiVal: tutisCount > 0 ? '#fbbf24' : '#64748b',
+    barTrack: '#334155',
+    hexOuterShadow: 'rgba(0, 0, 0, 0.32)'
+  } : {
+    outerBg: '#f8fafc',
+    cardBg: '#ffffff',
+    cardBorder: isEuler ? '#fbbf24' : '#e2e8f0',
+    cardShadow: 'rgba(15, 23, 42, 0.08)',
+    pillBg: '#f1f5f9',
+    pillBorder: '#cbd5e1',
+    pillText: '#0f172a',
+    titleText: '#0f172a',
+    subText: '#64748b',
+    divider: '#e2e8f0',
+    metricBg: '#f8fafc',
+    metricBorder: '#e2e8f0',
+    metricValPrimary: '#0f172a',
+    metricValAccent: '#e63946',
+    rankBg: isEuler ? '#fffbeb' : '#fff1f2',
+    rankBorder: isEuler ? '#fde68a' : '#fecdd3',
+    rankText: isEuler ? '#d97706' : '#e63946',
+    tutiBg: tutisCount > 0 ? '#fef3c7' : '#f8fafc',
+    tutiBorder: tutisCount > 0 ? '#f59e0b' : '#e2e8f0',
+    tutiLabel: tutisCount > 0 ? '#b45309' : '#64748b',
+    tutiVal: tutisCount > 0 ? '#b45309' : '#94a3b8',
+    barTrack: '#e2e8f0',
+    hexOuterShadow: 'rgba(15, 23, 42, 0.14)'
+  };
+
+  ctx.fillStyle = palette.outerBg;
   ctx.fillRect(0, 0, 1080, 1920);
 
   ctx.save();
   drawRoundedRectCanvas(ctx, 56, 72, 968, 1776, 64);
-  ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+  ctx.shadowColor = palette.cardShadow;
   ctx.shadowBlur = 40;
   ctx.shadowOffsetY = 16;
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = palette.cardBg;
   ctx.fill();
   ctx.restore();
 
   drawRoundedRectCanvas(ctx, 56, 72, 968, 1776, 64);
   ctx.lineWidth = 4;
-  ctx.strokeStyle = isEuler ? '#fbbf24' : '#e2e8f0';
+  ctx.strokeStyle = palette.cardBorder;
   ctx.stroke();
 
-  if (logoImg && logoImg.naturalWidth > 0) {
+  if (logoImg && logoImg.complete && logoImg.naturalWidth > 0) {
     const targetH = 104;
     const targetW = Math.round((logoImg.naturalWidth / logoImg.naturalHeight) * targetH);
     ctx.drawImage(logoImg, 118, 134, targetW, targetH);
   } else {
     drawHexagonCanvas(ctx, 162, 186, 42, '#e63946', 'rgba(230, 57, 70, 0.25)');
-    ctx.fillStyle = '#0f172a';
+    ctx.fillStyle = palette.titleText;
     ctx.font = '900 50px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText('MATELÒGIC', 226, 204);
   }
 
   drawRoundedRectCanvas(ctx, 738, 144, 226, 84, 26);
-  ctx.fillStyle = '#f1f5f9';
+  ctx.fillStyle = palette.pillBg;
   ctx.fill();
   ctx.lineWidth = 3;
-  ctx.strokeStyle = '#cbd5e1';
+  ctx.strokeStyle = palette.pillBorder;
   ctx.stroke();
 
-  ctx.fillStyle = '#0f172a';
+  ctx.fillStyle = palette.pillText;
   ctx.font = '800 36px "JetBrains Mono", monospace';
   ctx.textAlign = 'center';
   ctx.fillText(`#${repteNum}`, 851, 199);
 
-  ctx.fillStyle = '#64748b';
+  ctx.fillStyle = palette.subText;
   ctx.font = '700 28px "Plus Jakarta Sans", sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText(`REPTE DIARI  ·  ${repteDate}`, 122, 294);
 
-  ctx.strokeStyle = '#e2e8f0';
+  ctx.strokeStyle = palette.divider;
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.moveTo(116, 336);
@@ -1182,7 +1245,7 @@ async function buildVerticalStoryCanvas() {
 
   boardHexes.forEach((h) => {
     const fill = h.isCenter ? '#e63946' : '#48bfe3';
-    const shadow = h.isCenter ? 'rgba(230, 57, 70, 0.35)' : 'rgba(15, 23, 42, 0.14)';
+    const shadow = h.isCenter ? 'rgba(230, 57, 70, 0.35)' : palette.hexOuterShadow;
     drawHexagonCanvas(ctx, h.x, h.y, hexR, fill, shadow);
 
     ctx.fillStyle = '#ffffff';
@@ -1192,20 +1255,20 @@ async function buildVerticalStoryCanvas() {
   });
 
   drawRoundedRectCanvas(ctx, 116, 756, 848, 244, 40);
-  ctx.fillStyle = '#f8fafc';
+  ctx.fillStyle = palette.metricBg;
   ctx.fill();
   ctx.lineWidth = 3;
-  ctx.strokeStyle = '#e2e8f0';
+  ctx.strokeStyle = palette.metricBorder;
   ctx.stroke();
 
   const cols = [
-    { label: 'OBJECTIU', val: repteTarget, color: '#0f172a', cx: 258 },
-    { label: 'SOLUCIONS', val: `${trobades}/${objectiu}+`, color: '#e63946', cx: 540 },
-    { label: 'PUNTS', val: String(gameState.score), color: '#0f172a', cx: 822 }
+    { label: 'OBJECTIU', val: repteTarget, color: palette.metricValPrimary, cx: 258 },
+    { label: 'SOLUCIONS', val: `${trobades}/${objectiu}+`, color: palette.metricValAccent, cx: 540 },
+    { label: 'PUNTS', val: String(gameState.score), color: palette.metricValPrimary, cx: 822 }
   ];
 
   cols.forEach((c, idx) => {
-    ctx.fillStyle = '#64748b';
+    ctx.fillStyle = palette.subText;
     ctx.font = '800 24px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(c.label, c.cx, 826);
@@ -1216,7 +1279,7 @@ async function buildVerticalStoryCanvas() {
 
     if (idx < 2) {
       const divX = idx === 0 ? 399 : 681;
-      ctx.strokeStyle = '#e2e8f0';
+      ctx.strokeStyle = palette.divider;
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(divX, 794);
@@ -1226,40 +1289,40 @@ async function buildVerticalStoryCanvas() {
   });
 
   drawRoundedRectCanvas(ctx, 116, 1038, 848, 190, 36);
-  ctx.fillStyle = isEuler ? '#fffbeb' : '#fff1f2';
+  ctx.fillStyle = palette.rankBg;
   ctx.fill();
   ctx.lineWidth = 3;
-  ctx.strokeStyle = isEuler ? '#fde68a' : '#fecdd3';
+  ctx.strokeStyle = palette.rankBorder;
   ctx.stroke();
 
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#64748b';
+  ctx.fillStyle = palette.subText;
   ctx.font = '800 24px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('RANG ASSOLIT', 156, 1098);
 
-  ctx.fillStyle = isEuler ? '#d97706' : '#e63946';
+  ctx.fillStyle = palette.rankText;
   ctx.font = '900 62px "Plus Jakarta Sans", sans-serif';
   ctx.fillText(rankName, 156, 1176);
 
   drawRoundedRectCanvas(ctx, 116, 1264, 848, 142, 34);
-  ctx.fillStyle = tutisCount > 0 ? '#fef3c7' : '#f8fafc';
+  ctx.fillStyle = palette.tutiBg;
   ctx.fill();
   ctx.lineWidth = 3;
-  ctx.strokeStyle = tutisCount > 0 ? '#f59e0b' : '#e2e8f0';
+  ctx.strokeStyle = palette.tutiBorder;
   ctx.stroke();
 
   ctx.textAlign = 'left';
-  ctx.fillStyle = tutisCount > 0 ? '#b45309' : '#64748b';
+  ctx.fillStyle = palette.tutiLabel;
   ctx.font = '800 30px "Plus Jakarta Sans", sans-serif';
   ctx.fillText(tutisCount > 0 ? '🌟 TUTIS DESCOBERTS' : '☆ REPTE TUTI (7 XIFRES)', 156, 1346);
 
   ctx.textAlign = 'right';
-  ctx.fillStyle = tutisCount > 0 ? '#b45309' : '#94a3b8';
+  ctx.fillStyle = palette.tutiVal;
   ctx.font = '800 38px "JetBrains Mono", monospace';
   ctx.fillText(tutisCount > 0 ? `x${tutisCount}` : '0', 924, 1348);
 
   drawRoundedRectCanvas(ctx, 116, 1450, 848, 36, 18);
-  ctx.fillStyle = '#e2e8f0';
+  ctx.fillStyle = palette.barTrack;
   ctx.fill();
 
   if (pctBarra > 0) {
@@ -1278,7 +1341,7 @@ async function buildVerticalStoryCanvas() {
   }
 
   ctx.textAlign = 'right';
-  ctx.fillStyle = '#64748b';
+  ctx.fillStyle = palette.subText;
   ctx.font = '700 26px "JetBrains Mono", monospace';
   ctx.fillText(`${pctReal}% de la meta diària`, 960, 1528);
 
@@ -1301,31 +1364,7 @@ async function buildVerticalStoryCanvas() {
   return canvas;
 }
 
-function showCardPreviewInModal(dataUrl) {
-  const modalBox = document.querySelector('#share-modal > div');
-  if (!modalBox) return;
-
-  let preview = document.getElementById('share-generated-preview');
-  if (!preview) {
-    preview = document.createElement('div');
-    preview.id = 'share-generated-preview';
-    preview.className = 'p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-2xl flex flex-col items-center gap-2 animate-pop';
-    const visualCard = document.getElementById('share-visual-card');
-    if (visualCard && visualCard.nextSibling) {
-      modalBox.insertBefore(preview, visualCard.nextSibling);
-    } else {
-      modalBox.appendChild(preview);
-    }
-  }
-
-  preview.innerHTML = `
-    <p class="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 text-center">Mantén premuda la imatge vertical per compartir-la a WhatsApp / Instagram:</p>
-    <img src="${dataUrl}" alt="Targeta Matelògic" class="w-48 rounded-2xl shadow-lg border border-slate-200 dark:border-slate-700 select-auto" style="-webkit-touch-callout: default; user-select: auto;">
-  `;
-  preview.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-}
-
-async function shareVisualCard() {
+function shareVisualCard() {
   const btn = document.getElementById('share-img-btn');
   const originalHtml = btn ? btn.innerHTML : '';
 
@@ -1335,55 +1374,56 @@ async function shareVisualCard() {
       btn.innerHTML = '<span>⏳</span> Generant...';
     }
 
-    if (document.fonts && document.fonts.load) {
-      try {
-        await Promise.all([
-          document.fonts.load('900 54px "Plus Jakarta Sans"'),
-          document.fonts.load('800 68px "JetBrains Mono"')
-        ]);
-      } catch (e) {}
-    }
-
-    const canvas = await buildVerticalStoryCanvas();
+    const canvas = buildVerticalStoryCanvasSync();
     const repteNum = DAILY_GAME ? DAILY_GAME.num : '000';
-    const fileName = `matelogic-story-${repteNum}.png`;
-    const dataUrl = canvas.toDataURL('image/png');
+    const fileName = `matelogic-${repteNum}.png`;
 
-    showCardPreviewInModal(dataUrl);
-
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-
-    if (isMobile && blob && navigator.share && navigator.canShare) {
-      const file = new File([blob], fileName, { type: 'image/png' });
-      if (navigator.canShare({ files: [file] })) {
-        try {
-          await navigator.share({
-            files: [file],
-            title: `Matelògic #${repteNum}`
-          });
-          return;
-        } catch (shareErr) {}
+    canvas.toBlob((blob) => {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
       }
-    }
 
-    if (!isMobile) {
-      const a = document.createElement('a');
-      a.href = dataUrl;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      showToast("Imatge vertical descarregada!", "success");
-    }
+      if (!blob) {
+        showToast("No s'ha pogut generar la imatge", "error");
+        return;
+      }
+
+      const file = new File([blob], fileName, { type: 'image/png' });
+
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({
+          files: [file],
+          title: `Matelògic #${repteNum}`,
+          text: `Matelògic #${repteNum} 👉 https://www.matelogic.cat`
+        }).catch((err) => {
+          if (err && err.name !== 'AbortError') {
+            triggerDirectDownload(blob, fileName);
+          }
+        });
+      } else {
+        triggerDirectDownload(blob, fileName);
+      }
+    }, 'image/png');
   } catch (e) {
-    showToast("No s'ha pogut generar la imatge", "error");
-  } finally {
     if (btn) {
       btn.disabled = false;
       btn.innerHTML = originalHtml;
     }
+    showToast("No s'ha pogut generar la imatge", "error");
   }
+}
+
+function triggerDirectDownload(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 2500);
+  showToast("Imatge vertical desada!", "success");
 }
 
 async function copyShareText() {
