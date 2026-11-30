@@ -1,1541 +1,1036 @@
-const API_URL = "https://matelogicbd.elmatelogic.workers.dev/";
-
-let DAILY_GAME = null;
-let tokens = [];
-let lastSubmittedTokens = [];
-let cursorIndex = 0;
-let usedNumbers = new Set();
-let outerPositions = [];
-let gameState = { solutions: [], score: 0 };
-let CURRENT_CHALLENGE_ID = "";
-let countdownInterval = null;
-let eventsInitialized = false;
-let assistMode = localStorage.getItem('matelogic_assist') === 'true';
-let CACHED_LOGO_LIGHT = null;
-let CACHED_LOGO_DARK = null;
-
-const LOCAL_DATE_FORMATTER = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Europe/Madrid',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit'
-});
-
-function preloadShareAssets() {
-  if (!CACHED_LOGO_LIGHT) {
-    const imgLight = new Image();
-    imgLight.crossOrigin = 'anonymous';
-    imgLight.onload = () => { CACHED_LOGO_LIGHT = imgLight; };
-    imgLight.src = './img/logo.png';
+<!DOCTYPE html>
+<html lang="ca" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Matelògic - El repte matemàtic diari en català</title>
+  <meta name="description" content="Posa a prova la teva ment amb el Matelògic: el joc matemàtic diari en català basat en un rusc numèric. Troba les fórmules per assolir el nombre objectiu.">
+  <meta name="keywords" content="matelògic, joc matemàtic, rusc matemàtic, xifres, joc diari català, paraulògic matemàtic, càlcul mental">
+  <meta name="author" content="Matelògic">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="https://www.matelogic.cat/">
+  <meta name="theme-color" content="#e63946">
+  <link rel="icon" type="image/png" sizes="192x192" href="./favicon.png?v=4">
+  <link rel="icon" type="image/png" sizes="32x32" href="./favicon.png?v=4">
+  <link rel="apple-touch-icon" href="./favicon.png?v=4">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Matelògic">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Matelògic">
+  <meta property="og:url" content="https://www.matelogic.cat/">
+  <meta property="og:title" content="Matelògic - El joc matemàtic diari en català">
+  <meta property="og:description" content="Combina les xifres del rusc, empra el dígit central vermell i aconsegueix el número objectiu de cada dia.">
+  <meta property="og:image" content="https://www.matelogic.cat/img/og-image.png">
+  <meta property="og:image:secure_url" content="https://www.matelogic.cat/img/og-image.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Taulell de joc de Matelògic">
+  <meta property="og:locale" content="ca_ES">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:url" content="https://www.matelogic.cat/">
+  <meta name="twitter:title" content="Matelògic - El repte matemàtic diari en català">
+  <meta name="twitter:description" content="Troba les operacions per arribar a la meta diària. Aconseguiràs el Tuti avui?">
+  <meta name="twitter:image" content="https://www.matelogic.cat/img/og-image.png">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Matelògic",
+    "url": "https://www.matelogic.cat/",
+    "applicationCategory": "GameApplication",
+    "operatingSystem": "All",
+    "inLanguage": "ca",
+    "description": "Joc de càlcul mental i lògica numèrica diari basat en una estructura hexagonal.",
+    "genre": ["Puzzle", "Math Game", "Educational"]
   }
-  if (!CACHED_LOGO_DARK) {
-    const imgDark = new Image();
-    imgDark.crossOrigin = 'anonymous';
-    imgDark.onload = () => { CACHED_LOGO_DARK = imgDark; };
-    imgDark.src = './img/logo-fosc.png';
-  }
-  if (document.fonts && document.fonts.load) {
-    try {
-      document.fonts.load('900 54px "Plus Jakarta Sans"');
-      document.fonts.load('700 32px "Plus Jakarta Sans"');
-      document.fonts.load('800 68px "JetBrains Mono"');
-    } catch (e) {}
-  }
-}
-
-function getCurrentMadridDateShort() {
-  const [y, m, d] = LOCAL_DATE_FORMATTER.format(new Date()).split('-');
-  return `${d}/${m}/${y.slice(-2)}`;
-}
-
-function saveTokensSession() {
-  try {
-    sessionStorage.setItem('matelogic_active_tokens', JSON.stringify({ tokens, cursorIndex, lastSubmittedTokens }));
-  } catch (e) {}
-}
-
-function loadTokensSession() {
-  try {
-    const raw = sessionStorage.getItem('matelogic_active_tokens');
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      tokens = parsed.tokens || [];
-      cursorIndex = parsed.cursorIndex || 0;
-      lastSubmittedTokens = parsed.lastSubmittedTokens || [];
-    }
-  } catch (e) {}
-}
-
-function clearTokensSession() {
-  try {
-    sessionStorage.setItem('matelogic_active_tokens', JSON.stringify({ tokens: [], cursorIndex: 0, lastSubmittedTokens }));
-  } catch (e) {}
-}
-
-function cleanOldProgress(currentNumStr) {
-  try {
-    const currentDayNum = parseInt(currentNumStr, 10);
-    if (isNaN(currentDayNum)) return;
-    const keysToRemove = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (!key) continue;
-      const match = key.match(/^matelogic_d(\d+)_t\d+$/);
-      if (match) {
-        const savedDayNum = parseInt(match[1], 10);
-        if (!isNaN(savedDayNum)) {
-          const diff = (currentDayNum - savedDayNum + 366) % 366;
-          if (diff > 7 && diff < 359) {
-            keysToRemove.push(key);
+  </script>
+  <link rel="manifest" href="./manifest.json">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <link rel="preconnect" href="https://fonts.gstatic.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+  <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "bb0b0097461a42fdbd85c4b1dd787d6e"}'></script>
+  <script>
+    (function() {
+      const savedTheme = localStorage.getItem('matelogic_theme') || 'system';
+      const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (savedTheme === 'dark' || (savedTheme === 'system' && systemDark)) {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+    })();
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            brand: {
+              red: '#e63946',
+              redHover: '#d62839',
+              blue: '#48bfe3',
+              blueDark: '#0077b6',
+              bg: '#f8fafc',
+              slate: '#1e293b'
+            }
           }
         }
       }
     }
-    keysToRemove.forEach(k => localStorage.removeItem(k));
-  } catch (e) {}
-}
-
-function updateThemeUI(selectedTheme) {
-  const btns = {
-    system: document.getElementById('theme-btn-system'),
-    light: document.getElementById('theme-btn-light'),
-    dark: document.getElementById('theme-btn-dark')
-  };
-  const activeClass = "px-2.5 py-1 rounded-lg text-[11px] transition-all bg-brand-red text-white font-bold shadow-xs";
-  const inactiveClass = "px-2.5 py-1 rounded-lg text-[11px] transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white";
-  Object.keys(btns).forEach(key => {
-    if (!btns[key]) return;
-    if (key === selectedTheme) btns[key].className = activeClass;
-    else btns[key].className = inactiveClass;
-  });
-}
-
-function setAppTheme(theme) {
-  localStorage.setItem('matelogic_theme', theme);
-  const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-  if (theme === 'dark' || (theme === 'system' && systemDark)) {
-    document.documentElement.classList.add('dark');
-  } else {
-    document.documentElement.classList.remove('dark');
-  }
-  updateThemeUI(theme);
-}
-
-function setAssistMode(state) {
-  assistMode = state;
-  localStorage.setItem('matelogic_assist', state);
-  const btnOn = document.getElementById('assist-btn-on');
-  const btnOff = document.getElementById('assist-btn-off');
-  const activeClass = "px-2.5 py-1 rounded-lg text-[11px] transition-all bg-brand-red text-white font-bold shadow-xs";
-  const inactiveClass = "px-2.5 py-1 rounded-lg text-[11px] transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white";
-  if (btnOn && btnOff) {
-    btnOn.className = state ? activeClass : inactiveClass;
-    btnOff.className = state ? inactiveClass : activeClass;
-  }
-  updateDisplay();
-}
-
-window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
-  const currentTheme = localStorage.getItem('matelogic_theme') || 'system';
-  if (currentTheme === 'system') {
-    if (e.matches) document.documentElement.classList.add('dark');
-    else document.documentElement.classList.remove('dark');
-    updateThemeUI('system');
-  }
-});
-
-function updatePrintableSheet() {
-  if (!DAILY_GAME) return;
-  const numEl = document.getElementById('sheet-challenge-num');
-  const dateEl = document.getElementById('sheet-date');
-  const targetEl = document.getElementById('sheet-target');
-  const centerEl = document.getElementById('sheet-val-center');
-  if (numEl) numEl.innerText = `Repte #${DAILY_GAME.num}`;
-  if (dateEl) dateEl.innerText = DAILY_GAME.data;
-  if (targetEl) targetEl.innerText = DAILY_GAME.target;
-  if (centerEl) centerEl.textContent = DAILY_GAME.center;
-  if (Array.isArray(DAILY_GAME.outer)) {
-    DAILY_GAME.outer.forEach((val, idx) => {
-      const el = document.getElementById(`sheet-val-${idx}`);
-      if (el) el.textContent = val;
-    });
-  }
-}
-
-function printWorksheet() {
-  if (typeof stopDuelTimer === 'function') stopDuelTimer();
-  updatePrintableSheet();
-  try { navigator.sendBeacon(`${API_URL}api/fitxa`); } catch (e) {}
-  window.print();
-}
-
-async function initUI() {
-  try {
-    preloadShareAssets();
-    const initialTheme = localStorage.getItem('matelogic_theme') || 'system';
-    updateThemeUI(initialTheme);
-    setAssistMode(assistMode);
-
-    const res = await fetch(`${API_URL}api/repte?t=${Date.now()}`, { cache: 'no-store' });
-    DAILY_GAME = await res.json();
-    const newChallengeId = `matelogic_d${DAILY_GAME.num}_t${DAILY_GAME.target}`;
-    if (CURRENT_CHALLENGE_ID && CURRENT_CHALLENGE_ID !== newChallengeId) {
-      lastSubmittedTokens = [];
-      clearTokensSession();
+  </script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; user-select: none; }
+    input, textarea { user-select: auto; }
+    html, body { overscroll-behavior-y: contain; }
+    button { touch-action: manipulation; }
+    .hex-cell {
+      clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+      -webkit-clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+      transform: translateZ(0);
+      -webkit-backface-visibility: hidden;
+      backface-visibility: hidden;
+      will-change: transform, filter, opacity;
+      transition: transform 0.12s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.15s ease;
+      filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.16)) grayscale(0%);
+      -webkit-filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.16)) grayscale(0%);
+      text-shadow: 0 1.5px 3px rgba(0, 0, 0, 0.28);
+      position: relative;
     }
-    CURRENT_CHALLENGE_ID = newChallengeId;
-    cleanOldProgress(DAILY_GAME.num);
-    outerPositions = [...DAILY_GAME.outer];
-    tokens = [];
-    cursorIndex = 0;
-    loadTokensSession();
-    syncUsedNumbers();
-
-    document.getElementById('challenge-day-label').innerText = `Repte Núm. ${DAILY_GAME.num}`;
-    document.getElementById('challenge-date-label').innerText = DAILY_GAME.data;
-    document.getElementById('target-value').innerText = DAILY_GAME.target;
-    document.getElementById('center-val').innerText = DAILY_GAME.center;
-
-    const infoTarget = document.getElementById('info-target-val');
-    if (infoTarget) infoTarget.innerText = DAILY_GAME.target;
-    const infoCenter = document.getElementById('info-center-val');
-    if (infoCenter) infoCenter.innerText = DAILY_GAME.center;
-
-    const hContainer = document.getElementById('honeycomb-container');
-    if (hContainer) hContainer.classList.remove('opacity-60');
-
-    renderOuterHexagons();
-    loadSavedProgress();
-    updateScoreboard();
-    updateDisplay();
-    updatePrintableSheet();
-
-    if (!eventsInitialized) {
-      setupDeleteEvents();
-      setupDisplaySwipeEvents();
-      setupBackdropCloseEvents();
-      eventsInitialized = true;
+    .hex-cell-blue { background: linear-gradient(180deg, #38b2d6 0%, #219ebc 100%); }
+    .hex-cell-red {
+      background: linear-gradient(180deg, #ed4b58 0%, #d62839 100%);
+      filter: drop-shadow(0 0 5px rgba(230, 57, 70, 0.45)) drop-shadow(0 4px 6px rgba(0, 0, 0, 0.22)) grayscale(0%);
+      -webkit-filter: drop-shadow(0 0 5px rgba(230, 57, 70, 0.45)) drop-shadow(0 4px 6px rgba(0, 0, 0, 0.22)) grayscale(0%);
     }
-  } catch (err) {
-    showToast("Error de connexió carregant el repte", "error");
-  }
-}
-
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && DAILY_GAME && (!window.duelState || !window.duelState.active)) {
-    if (DAILY_GAME.data !== getCurrentMadridDateShort()) initUI();
-  }
-});
-
-function triggerShakeDisplay() {
-  const displayEl = document.getElementById('display-container');
-  if (displayEl) {
-    displayEl.classList.remove('animate-shake', 'text-red-500', 'border-red-400');
-    void displayEl.offsetWidth;
-    displayEl.classList.add('animate-shake', 'text-red-500', 'border-red-400');
-    setTimeout(() => displayEl.classList.remove('animate-shake', 'text-red-500', 'border-red-400'), 400);
-  }
-}
-
-function flashUsedHexagons(usedValuesSet) {
-  if (!usedValuesSet || usedValuesSet.size === 0) return;
-
-  outerPositions.forEach((val, idx) => {
-    if (usedValuesSet.has(val)) {
-      const btn = document.getElementById(`hex-${idx}`);
-      if (btn) {
-        btn.classList.remove('hex-reward');
-        void btn.offsetWidth;
-        btn.classList.add('hex-reward');
-        setTimeout(() => btn.classList.remove('hex-reward'), 720);
+    .hex-cell-red::before {
+      content: "";
+      position: absolute;
+      inset: 4px;
+      clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+      -webkit-clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+      border: 2px solid rgba(255, 255, 255, 0.42);
+      pointer-events: none;
+    }
+    .hex-cell-red::after {
+      content: "";
+      position: absolute;
+      bottom: 13px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 6px;
+      height: 6px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.85);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+      pointer-events: none;
+    }
+    .hex-cell:active { 
+      transform: translateY(3px) scale(0.96); 
+      filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.2)) grayscale(0%);
+      -webkit-filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.2)) grayscale(0%);
+    }
+    .hex-cell.used { 
+      opacity: 0.4 !important; 
+      pointer-events: none !important; 
+      transform: scale(0.95); 
+      filter: grayscale(100%) drop-shadow(0 1px 0 rgba(0, 0, 0, 0.08)) !important;
+      -webkit-filter: grayscale(100%) drop-shadow(0 1px 0 rgba(0, 0, 0, 0.08)) !important;
+    }
+    @keyframes hexRewardPulse {
+      0% {
+        opacity: 1;
+        transform: scale(0.94) translateZ(0);
+        background: linear-gradient(180deg, #6ee7b7 0%, #10b981 100%);
+        filter: drop-shadow(0 0 18px rgba(16, 185, 129, 0.95)) brightness(1.15) grayscale(0%);
+        -webkit-filter: drop-shadow(0 0 18px rgba(16, 185, 129, 0.95)) brightness(1.15) grayscale(0%);
+      }
+      35% {
+        opacity: 1;
+        transform: scale(1.16) translateZ(0);
+        background: linear-gradient(180deg, #34d399 0%, #059669 100%);
+        filter: drop-shadow(0 0 22px rgba(16, 185, 129, 1)) brightness(1.2) grayscale(0%);
+        -webkit-filter: drop-shadow(0 0 22px rgba(16, 185, 129, 1)) brightness(1.2) grayscale(0%);
+      }
+      70% {
+        opacity: 1;
+        transform: scale(1.06) translateZ(0);
+        background: linear-gradient(180deg, #34d399 0%, #10b981 100%);
+        filter: drop-shadow(0 0 10px rgba(16, 185, 129, 0.7)) grayscale(0%);
+        -webkit-filter: drop-shadow(0 0 10px rgba(16, 185, 129, 0.7)) grayscale(0%);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) translateZ(0);
       }
     }
-  });
-
-  if (DAILY_GAME && usedValuesSet.has(DAILY_GAME.center)) {
-    const centerBtn = document.getElementById('hex-center');
-    if (centerBtn) {
-      centerBtn.classList.remove('hex-reward');
-      void centerBtn.offsetWidth;
-      centerBtn.classList.add('hex-reward');
-      setTimeout(() => centerBtn.classList.remove('hex-reward'), 720);
+    .hex-cell.hex-reward {
+      animation: hexRewardPulse 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+      opacity: 1 !important;
+      z-index: 25;
+      color: #ffffff !important;
+      text-shadow: 0 2px 6px rgba(6, 78, 59, 0.55);
     }
-  }
-}
-
-function syncUsedNumbers() {
-  usedNumbers.clear();
-  tokens.forEach(t => {
-    if (t.type === 'num') {
-      usedNumbers.add(parseInt(t.val, 10));
+    .key-3d { box-shadow: 0 4px 0 rgba(0, 0, 0, 0.1), 0 6px 12px rgba(0, 0, 0, 0.05); transition: all 0.12s ease; }
+    .key-3d:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.12), 0 2px 4px rgba(0, 0, 0, 0.05); }
+    .honeycomb-grid { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+    .hex-row { display: flex; gap: 8px; }
+    .hex-row-offset { margin-top: -16px; margin-bottom: -16px; }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+    .cursor-blink { animation: blink 0.9s infinite; }
+    @keyframes shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+    .animate-shake { animation: shake 0.35s cubic-bezier(.36,.07,.19,.97) both; }
+    @keyframes pop { 0% { transform: scale(0.95); opacity: 0.8; } 50% { transform: scale(1.04); } 100% { transform: scale(1); opacity: 1; } }
+    .animate-pop { animation: pop 0.25s ease-out forwards; }
+    .display-scroll::-webkit-scrollbar { display: none; }
+    .display-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+    .tuti-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 9999px;
+      background: rgba(148, 163, 184, 0.12);
+      border: 1px dashed rgba(148, 163, 184, 0.35);
+      color: #94a3b8;
+      transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+      user-select: none;
+      cursor: pointer;
+      will-change: transform;
     }
-  });
-}
-
-function loadSavedProgress() {
-  try {
-    const raw = localStorage.getItem(CURRENT_CHALLENGE_ID);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      gameState.solutions = parsed.solutions || [];
-      gameState.score = parsed.score || 0;
-    } else {
-      gameState = { solutions: [], score: 0 };
+    .tuti-badge .tuti-star-icon {
+      width: 18px;
+      height: 18px;
+      fill: transparent;
+      stroke: currentColor;
+      stroke-width: 2.2;
+      transition: all 0.3s ease;
+      filter: drop-shadow(0 1px 1px rgba(0,0,0,0.1));
     }
-  } catch (e) {}
-}
+    .tuti-badge .tuti-count {
+      font-weight: 800;
+      font-size: 0.76rem;
+      line-height: 1;
+      display: none;
+      background: #f59e0b;
+      color: #78350f;
+      padding: 2px 5px;
+      border-radius: 999px;
+      letter-spacing: -0.3px;
+    }
+    .tuti-badge.actiu {
+      background: linear-gradient(135deg, #fef3c7, #fde68a);
+      border: 1px solid #f59e0b;
+      color: #b45309;
+      transform: scale(1.04);
+    }
+    .dark .tuti-badge.actiu {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(217, 119, 6, 0.35));
+      border: 1px solid #f59e0b;
+      color: #fbbf24;
+    }
+    .tuti-badge.actiu .tuti-star-icon { fill: #f59e0b; stroke: #d97706; filter: drop-shadow(0 0 4px rgba(245, 158, 11, 0.8)); }
+    .tuti-badge.actiu .tuti-count { display: inline-block; }
+    
+    @keyframes tutiExplosio {
+      0% { transform: scale(0.9) translateZ(0); }
+      40% { transform: scale(1.25) rotate(10deg) translateZ(0); }
+      75% { transform: scale(0.98) rotate(-5deg) translateZ(0); }
+      100% { transform: scale(1.04) rotate(0deg) translateZ(0); }
+    }
+    .tuti-animacio { animation: tutiExplosio 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; transform-origin: center; }
 
-function persistProgress() {
-  try { localStorage.setItem(CURRENT_CHALLENGE_ID, JSON.stringify(gameState)); } catch (e) {}
-}
-
-function renderOuterHexagons() {
-  syncUsedNumbers();
-  outerPositions.forEach((val, idx) => {
-    const btn = document.getElementById(`hex-${idx}`);
-    if (btn) {
-      btn.innerText = val;
-      btn.setAttribute('aria-label', `Xifra ${val}`);
-      if (usedNumbers.has(val)) {
-        btn.classList.add('used');
-        btn.setAttribute('aria-disabled', 'true');
-      } else {
-        btn.classList.remove('used');
-        btn.setAttribute('aria-disabled', 'false');
+    .btn-share-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      color: #166534;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      box-shadow: 0 1px 3px rgba(22, 101, 52, 0.08);
+      user-select: none;
+    }
+    .dark .btn-share-pill { background: rgba(22, 101, 52, 0.22); border-color: rgba(34, 197, 94, 0.35); color: #86efac; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); }
+    .btn-share-pill:hover { background: #dcfce7; border-color: #86efac; transform: translateY(-1px); }
+    .dark .btn-share-pill:hover { background: rgba(22, 101, 52, 0.35); }
+    .btn-share-pill:active { transform: scale(0.97); }
+    .btn-share-pill svg { width: 14px; height: 14px; fill: currentColor; flex-shrink: 0; }
+    .duel-halo-blau {
+      border-color: #48bfe3 !important;
+      box-shadow: 0 0 0 3px rgba(72, 191, 227, 0.28), 0 8px 20px -4px rgba(0, 119, 182, 0.22) !important;
+    }
+    .duel-halo-vermell {
+      border-color: #e63946 !important;
+      box-shadow: 0 0 0 3px rgba(230, 57, 70, 0.28), 0 8px 20px -4px rgba(230, 57, 70, 0.22) !important;
+    }
+    details summary::-webkit-details-marker { display: none; }
+    @media print {
+      @page { size: A4 portrait; margin: 6mm 10mm; }
+      * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      body { background: white !important; color: #0f172a !important; padding: 0 !important; margin: 0 !important; }
+      header, main, #toast-container, [id$="-modal"], #duel-screen, .no-print { display: none !important; }
+      #printable-sheet {
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: space-between !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-height: 284mm !important;
+        max-height: 284mm !important;
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        box-sizing: border-box !important;
+        page-break-after: avoid !important;
+        page-break-inside: avoid !important;
       }
     }
-  });
-  const centerBtn = document.getElementById('hex-center');
-  if (centerBtn && DAILY_GAME) {
-    centerBtn.setAttribute('aria-label', `Dígit central ${DAILY_GAME.center} (obligatori)`);
-    if (usedNumbers.has(DAILY_GAME.center)) {
-      centerBtn.classList.add('used');
-      centerBtn.setAttribute('aria-disabled', 'true');
-    } else {
-      centerBtn.classList.remove('used');
-      centerBtn.setAttribute('aria-disabled', 'false');
-    }
-  }
-}
-
-function shuffleOuterHexagons() {
-  for (let i = outerPositions.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [outerPositions[i], outerPositions[j]] = [outerPositions[j], outerPositions[i]];
-  }
-  renderOuterHexagons();
-}
-
-function evaluateExpression() {
-  if (tokens.length === 0) return '';
-  let expr = tokens.map(t => {
-    if (t.val === '×') return '*';
-    if (t.val === '÷') return '/';
-    if (t.val === '−') return '-';
-    return t.val;
-  }).join('');
-  let oberts = (expr.match(/\(/g) || []).length;
-  let tancats = (expr.match(/\)/g) || []).length;
-  expr += ')'.repeat(Math.max(0, oberts - tancats));
-  if (/[+\-*/]$/.test(expr)) return '...';
-  try {
-    let result = new Function('return ' + expr)();
-    if (Number.isFinite(result)) {
-      if (result % 1 !== 0) return '≈ ' + parseFloat(result.toFixed(2));
-      return '= ' + result;
-    }
-    return '...';
-  } catch (e) {
-    return '...';
-  }
-}
-
-function updateRecallButton() {
-  const recallBtn = document.getElementById('recall-last-btn');
-  if (!recallBtn) return;
-  if (tokens.length === 0 && Array.isArray(lastSubmittedTokens) && lastSubmittedTokens.length > 0) {
-    recallBtn.classList.remove('hidden');
-  } else {
-    recallBtn.classList.add('hidden');
-  }
-}
-
-function recallLastExpression() {
-  if (!Array.isArray(lastSubmittedTokens) || lastSubmittedTokens.length === 0) return;
-  tokens = lastSubmittedTokens.map(t => ({ ...t }));
-  cursorIndex = tokens.length;
-  renderOuterHexagons();
-  updateDisplay();
-}
-
-function handleDisplayDoubleClick() {
-  if (tokens.length === 0 && Array.isArray(lastSubmittedTokens) && lastSubmittedTokens.length > 0) {
-    recallLastExpression();
-  }
-}
-
-function updateDisplay() {
-  const container = document.getElementById('display-tokens');
-  container.innerHTML = '';
-  const oberts = tokens.filter(t => t.val === '(').length;
-  const tancats = tokens.filter(t => t.val === ')').length;
-  const pendents = Math.max(0, oberts - tancats);
-  const totalChars = tokens.reduce((acc, t) => acc + t.display.length, 0) + tokens.length + pendents;
-  
-  if (totalChars > 16) {
-    container.className = "flex items-center min-w-full text-base sm:text-lg transition-all";
-  } else if (totalChars > 11) {
-    container.className = "flex items-center min-w-full text-lg sm:text-xl transition-all";
-  } else {
-    container.className = "flex items-center min-w-full text-2xl sm:text-3xl transition-all";
-  }
-  
-  const cursorSpan = document.createElement('span');
-  cursorSpan.id = "display-cursor-el";
-  cursorSpan.className = "w-2 h-6 bg-brand-red rounded-xs cursor-blink mx-0.5 inline-block shrink-0";
-
-  for (let i = 0; i <= tokens.length; i++) {
-    if (i === cursorIndex) container.appendChild(cursorSpan);
-    if (i < tokens.length) {
-      const t = tokens[i];
-      const span = document.createElement('span');
-      span.innerText = t.display;
-      let baseClass = "px-1 py-0.5 rounded cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700/60 transition-colors ";
-      if (['+', '−', '×', '÷'].includes(t.display)) {
-        baseClass += "text-slate-400 font-medium mx-0.5";
-      } else if (t.display === '(' || t.display === ')') {
-        baseClass += "text-brand-blue font-black mx-0.5";
-      } else if (DAILY_GAME && t.val === DAILY_GAME.center.toString()) {
-        baseClass += "text-brand-red font-black";
-      } else {
-        baseClass += "text-slate-900 dark:text-white font-bold";
-      }
-      span.className = baseClass;
-      span.onclick = (e) => { e.stopPropagation(); setCursorPosition(i + 1); };
-      container.appendChild(span);
-    }
-  }
-
-  if (pendents > 0 && tokens.length > 0) {
-    const ghostSpan = document.createElement('span');
-    ghostSpan.innerText = ')'.repeat(pendents);
-    ghostSpan.title = "Toca per tancar el parèntesi";
-    ghostSpan.className = "px-1 py-0.5 text-brand-blue/50 dark:text-brand-blue/40 font-black cursor-pointer hover:text-brand-blue transition-colors select-none";
-    ghostSpan.onclick = (e) => { e.stopPropagation(); setCursorPosition(tokens.length); appendChar(')'); };
-    container.appendChild(ghostSpan);
-  }
-
-  const assistEl = document.getElementById('assist-result');
-  if (assistEl) {
-    if (assistMode && tokens.length > 0) {
-      assistEl.innerText = evaluateExpression();
-      assistEl.classList.remove('hidden');
-    } else {
-      assistEl.classList.add('hidden');
-    }
-  }
-
-  updateRecallButton();
-  saveTokensSession();
-  setTimeout(() => {
-    const cEl = document.getElementById('display-cursor-el');
-    if (cEl) cEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
-  }, 10);
-}
-
-function setCursorPosition(newPos) {
-  cursorIndex = Math.max(0, Math.min(newPos, tokens.length));
-  updateDisplay();
-}
-
-function moveCursor(delta) {
-  setCursorPosition(cursorIndex + delta);
-}
-
-function handleDisplayClick(e) {
-  const rect = e.currentTarget.getBoundingClientRect();
-  if (e.clientX - rect.left < rect.width / 3) {
-    setCursorPosition(0);
-  } else {
-    setCursorPosition(tokens.length);
-  }
-}
-
-function appendChar(char) {
-  const prevToken = cursorIndex > 0 ? tokens[cursorIndex - 1] : null;
-  const nextToken = cursorIndex < tokens.length ? tokens[cursorIndex] : null;
-
-  if (char === '(') {
-    if (prevToken && (prevToken.type === 'num' || prevToken.val === ')')) {
-      triggerShakeDisplay();
-      return showToast("Cal un operador abans del parèntesi!", "warning");
-    }
-  }
-
-  if (char === ')') {
-    if (!prevToken || (prevToken.type === 'op' && prevToken.val !== ')')) {
-      triggerShakeDisplay();
-      return showToast("Operació incompleta abans de tancar parèntesi", "warning");
-    }
-    const oberts = tokens.filter(t => t.val === '(').length;
-    const tancats = tokens.filter(t => t.val === ')').length;
-    if (oberts <= tancats) {
-      triggerShakeDisplay();
-      return showToast("No hi ha cap parèntesi per tancar!", "warning");
-    }
-  }
-
-  if (['+', '−', '×', '÷'].includes(char)) {
-    let rawChar = char;
-    if (char === '×') rawChar = '*';
-    if (char === '÷') rawChar = '/';
-    if (char === '−') rawChar = '-';
-
-    if (prevToken && prevToken.type === 'op' && prevToken.val !== '(' && prevToken.val !== ')') {
-      tokens[cursorIndex - 1] = { type: 'op', val: rawChar, display: char, id: null };
-      updateDisplay();
-      return;
-    }
-
-    if (nextToken && nextToken.type === 'op' && nextToken.val !== '(' && nextToken.val !== ')') {
-      tokens[cursorIndex] = { type: 'op', val: rawChar, display: char, id: null };
-      cursorIndex++;
-      updateDisplay();
-      return;
-    }
-
-    if (!prevToken || prevToken.val === '(') {
-      triggerShakeDisplay();
-      return showToast("Posa primer un número!", "warning");
-    }
-  }
-
-  let raw = char;
-  if (char === '×') raw = '*';
-  if (char === '÷') raw = '/';
-  if (char === '−') raw = '-';
-
-  tokens.splice(cursorIndex, 0, { type: 'op', val: raw, display: char, id: null });
-  cursorIndex++;
-  updateDisplay();
-}
-
-function handleHexClick(index) {
-  const val = outerPositions[index];
-  if (usedNumbers.has(val)) return;
-  const prevToken = cursorIndex > 0 ? tokens[cursorIndex - 1] : null;
-  const nextToken = cursorIndex < tokens.length ? tokens[cursorIndex] : null;
-
-  if (nextToken && nextToken.type === 'num') {
-    tokens[cursorIndex] = { type: 'num', val: val.toString(), display: val.toString(), id: `hex-${index}` };
-    cursorIndex++;
-    renderOuterHexagons();
-    updateDisplay();
-    return;
-  }
-  if (prevToken && (prevToken.type === 'num' || prevToken.val === ')')) {
-    triggerShakeDisplay();
-    return showToast("Cal un operador!", "warning");
-  }
-  if (nextToken && (nextToken.type === 'num' || nextToken.val === '(')) {
-    triggerShakeDisplay();
-    return showToast("Cal un operador abans del número següent!", "warning");
-  }
-  tokens.splice(cursorIndex, 0, { type: 'num', val: val.toString(), display: val.toString(), id: `hex-${index}` });
-  cursorIndex++;
-  renderOuterHexagons();
-  updateDisplay();
-}
-
-function handleHexCenterClick() {
-  const val = DAILY_GAME.center;
-  if (usedNumbers.has(val)) return;
-  const prevToken = cursorIndex > 0 ? tokens[cursorIndex - 1] : null;
-  const nextToken = cursorIndex < tokens.length ? tokens[cursorIndex] : null;
-
-  if (nextToken && nextToken.type === 'num') {
-    tokens[cursorIndex] = { type: 'num', val: val.toString(), display: val.toString(), id: 'hex-center' };
-    cursorIndex++;
-    renderOuterHexagons();
-    updateDisplay();
-    return;
-  }
-  if (prevToken && (prevToken.type === 'num' || prevToken.val === ')')) {
-    triggerShakeDisplay();
-    return showToast("Cal un operador!", "warning");
-  }
-  if (nextToken && (nextToken.type === 'num' || nextToken.val === '(')) {
-    triggerShakeDisplay();
-    return showToast("Cal un operador abans del número següent!", "warning");
-  }
-  tokens.splice(cursorIndex, 0, { type: 'num', val: val.toString(), display: val.toString(), id: 'hex-center' });
-  cursorIndex++;
-  renderOuterHexagons();
-  updateDisplay();
-}
-
-function handleDelete() {
-  if (cursorIndex === 0) return;
-  const prevToken = tokens[cursorIndex - 1];
-  const tokenAbans = cursorIndex > 1 ? tokens[cursorIndex - 2] : null;
-  const tokenDespres = cursorIndex < tokens.length ? tokens[cursorIndex] : null;
-
-  if (prevToken && prevToken.type === 'op' && !['(', ')'].includes(prevToken.val)) {
-    if (tokenAbans && tokenAbans.type === 'num' && tokenDespres && tokenDespres.type === 'num') {
-      tokens.splice(cursorIndex - 1, 1);
-      cursorIndex--;
-      tokens.splice(cursorIndex - 1, 1);
-      cursorIndex--;
-      renderOuterHexagons();
-      updateDisplay();
-      return;
-    }
-  }
-  tokens.splice(cursorIndex - 1, 1);
-  cursorIndex--;
-  renderOuterHexagons();
-  updateDisplay();
-}
-
-function clearAllTokens() {
-  if (tokens.length === 0) return;
-  tokens = [];
-  cursorIndex = 0;
-  clearTokensSession();
-  renderOuterHexagons();
-  updateDisplay();
-  showToast("Operació buidada", "warning");
-}
-
-function setupDeleteEvents() {
-  const btn = document.getElementById('delete-btn');
-  if (!btn) return;
-  let pressTimer = null;
-  let isLongPress = false;
-
-  const startPress = () => {
-    isLongPress = false;
-    pressTimer = setTimeout(() => { isLongPress = true; clearAllTokens(); }, 500);
-  };
-  const endPress = (e) => {
-    clearTimeout(pressTimer);
-    if (!isLongPress && e.type !== 'mouseleave') handleDelete();
-  };
-
-  btn.addEventListener('mousedown', startPress);
-  btn.addEventListener('mouseup', endPress);
-  btn.addEventListener('mouseleave', () => clearTimeout(pressTimer));
-  btn.addEventListener('touchstart', (e) => { e.preventDefault(); startPress(); }, { passive: false });
-  btn.addEventListener('touchend', (e) => { e.preventDefault(); endPress(e); }, { passive: false });
-}
-
-function setupDisplaySwipeEvents() {
-  const displayEl = document.getElementById('display-container');
-  if (!displayEl) return;
-  let touchStartX = 0;
-  let touchStartY = 0;
-  let startScrollLeft = 0;
-
-  displayEl.addEventListener('touchstart', (e) => {
-    if (e.touches.length !== 1) return;
-    touchStartX = e.touches[0].clientX;
-    touchStartY = e.touches[0].clientY;
-    startScrollLeft = displayEl.scrollLeft;
-  }, { passive: true });
-
-  displayEl.addEventListener('touchend', (e) => {
-    if (e.changedTouches.length !== 1 || tokens.length === 0) return;
-    const dx = e.changedTouches[0].clientX - touchStartX;
-    const dy = e.changedTouches[0].clientY - touchStartY;
-    const scrollMoved = Math.abs(displayEl.scrollLeft - startScrollLeft) > 8;
-
-    if (!scrollMoved && dx < -48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-      if (cursorIndex === 0 && tokens.length > 0) {
-        cursorIndex = tokens.length;
-      }
-      handleDelete();
-    }
-  }, { passive: true });
-}
-
-function setupBackdropCloseEvents() {
-  document.querySelectorAll('[id$="-modal"]').forEach(modal => {
-    modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(modal.id); });
-  });
-}
-
-window.addEventListener('keydown', (e) => {
-  if (['input', 'textarea'].includes(document.activeElement.tagName.toLowerCase())) return;
-  if (window.duelState && window.duelState.active) return;
-
-  if (e.key === 'Backspace' || e.key === 'Delete') {
-    e.preventDefault();
-    if (e.repeat) clearAllTokens();
-    else handleDelete();
-  } else if (e.key === 'Escape') {
-    const modalObert = document.querySelector('[id$="-modal"]:not(.hidden)');
-    if (modalObert) { closeModal(modalObert.id); return; }
-    clearAllTokens();
-  } else if (e.key === ' ') {
-    e.preventDefault();
-    shuffleOuterHexagons();
-  } else if (e.key === 'ArrowLeft') {
-    moveCursor(-1);
-  } else if (e.key === 'ArrowRight') {
-    moveCursor(1);
-  } else if (e.key === 'Enter') {
-    handleSubmit();
-  } else if (['+', '-', '*', '/'].includes(e.key)) {
-    const mapOp = { '+': '+', '-': '−', '*': '×', '/': '÷' };
-    appendChar(mapOp[e.key]);
-  } else if (e.key === '(' || e.key === ')') {
-    appendChar(e.key);
-  } else if (!isNaN(e.key) && e.key !== ' ') {
-    const val = parseInt(e.key, 10);
-    if (DAILY_GAME && val === DAILY_GAME.center && !usedNumbers.has(val)) {
-      handleHexCenterClick();
-    } else {
-      const idx = outerPositions.findIndex((v) => v === val && !usedNumbers.has(v));
-      if (idx !== -1) handleHexClick(idx);
-    }
-  }
-});
-
-async function handleSubmit() {
-  if (!tokens || tokens.length === 0) {
-    triggerShakeDisplay();
-    showToast("Escriu una operació primer", "warning");
-    return;
-  }
-  if (DAILY_GAME && DAILY_GAME.data !== getCurrentMadridDateShort()) {
-    await initUI();
-    showToast("S'ha carregat el nou repte d'avui!", "warning");
-    return;
-  }
-  const ultimToken = tokens[tokens.length - 1];
-  if (ultimToken && ultimToken.type === 'op' && ultimToken.val !== ')') {
-    triggerShakeDisplay();
-    showToast("L'operació està incompleta!", "warning");
-    return;
-  }
-  const oberts = tokens.filter(t => t.val === '(').length;
-  const tancats = tokens.filter(t => t.val === ')').length;
-  if (oberts > tancats && ultimToken && (ultimToken.type === 'num' || ultimToken.val === ')')) {
-    for (let i = 0; i < oberts - tancats; i++) tokens.push({ type: 'op', val: ')', display: ')', id: null });
-    cursorIndex = tokens.length;
-    updateDisplay();
-  }
-  const digitsUsats = tokens.filter(t => t.type === 'num').length;
-  if (digitsUsats < 2) {
-    triggerShakeDisplay();
-    showToast("Cal combinar almenys dues xifres!", "warning");
-    return;
-  }
-  const usaCentreLocal = tokens.some(t => t.id === 'hex-center' || (t.type === 'num' && t.val === String(DAILY_GAME.center)));
-  if (!usaCentreLocal) {
-    triggerShakeDisplay();
-    showToast(`Cal fer servir el dígit central (${DAILY_GAME.center})!`, "warning");
-    return;
-  }
-
-  lastSubmittedTokens = tokens.map(t => ({ ...t }));
-  const rawExpr = tokens.map(t => t.val).join('');
-  const usedValuesSnapshot = new Set(
-    tokens.filter(t => t.type === 'num').map(t => parseInt(t.val, 10))
-  );
-  const submitBtn = document.getElementById('submit-btn');
-  submitBtn.disabled = true;
-
-  try {
-    const res = await fetch(`${API_URL}api/validar`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ expressio: rawExpr })
-    });
-    if (!res.ok) throw new Error(`Error del servidor: ${res.status}`);
-    const data = await res.json();
-    const displayContainer = document.getElementById('display-container');
-
-    if (!data.ok) {
-      triggerShakeDisplay();
-      showToast(data.msg || "Operació no vàlida", "error");
-      return;
-    }
-
-    const expressioDisplay = tokens.map(t => t.display).join(' ');
-    const expressioNeta = rawExpr.replace(/\s+/g, '');
-    const jaExisteix = gameState.solutions.some(s => {
-      const sExpr = (s.raw || s.expression || '').replace(/\s+/g, '');
-      if (sExpr === expressioNeta || s.expression === expressioDisplay) return true;
-      if (data.canonic && typeof data.canonic === 'string' && data.canonic !== 'tuti' && s.canonic === data.canonic) return true;
-      return false;
-    });
-
-    if (jaExisteix) {
-      triggerShakeDisplay();
-      showToast("Ja havies trobat aquesta operació!", "warning");
-      return;
-    }
-
-    if (displayContainer) {
-      displayContainer.classList.add('animate-pop', 'text-emerald-500', 'border-emerald-400', 'bg-emerald-50', 'dark:bg-emerald-950/30');
-      setTimeout(() => displayContainer.classList.remove('animate-pop', 'text-emerald-500', 'border-emerald-400', 'bg-emerald-50', 'dark:bg-emerald-950/30'), 500);
-    }
-
-    const puntsGuanyats = Number(data.punts) || 1;
-    const esTutiReal = !!(data.esTuti || data.tuti || digitsUsats === 7);
-    const rangAnterior = document.getElementById('rank-label').innerText;
-
-    gameState.solutions.push({
-      expression: expressioDisplay, raw: expressioNeta,
-      canonic: data.canonic || rawExpr, points: puntsGuanyats, esTuti: esTutiReal
-    });
-    gameState.score += puntsGuanyats;
-
-    try { persistProgress(); } catch (e) {}
-    try { updateScoreboard(); } catch (e) {}
-
-    const nouRang = document.getElementById('rank-label').innerText;
-    if (esTutiReal) {
-      if (typeof confetti === 'function') {
-        setTimeout(() => {
-          try { confetti({ particleCount: 75, spread: 70, origin: { y: 0.6 } }); } catch (e) {}
-        }, 450);
-      }
-      showToast(`🌟 TUTI! Tots els nombres usats! +${puntsGuanyats} pts`, "success");
-    } else if (rangAnterior !== nouRang && (nouRang.includes("Geni") || nouRang.includes("Euler"))) {
-      if (typeof confetti === 'function') {
-        setTimeout(() => {
-          try { confetti({ particleCount: 60, spread: 60, origin: { y: 0.65 } }); } catch (e) {}
-        }, 450);
-      }
-      showToast(`🎉 Nou nivell desbloquejat: ${nouRang}! (+${puntsGuanyats} pts)`, "success");
-    } else {
-      showToast(`Correcte! +${puntsGuanyats} pts`, "success");
-    }
-
-    tokens = [];
-    cursorIndex = 0;
-    clearTokensSession();
-    renderOuterHexagons();
-    flashUsedHexagons(usedValuesSnapshot);
-    updateDisplay();
-  } catch (err) {
-    triggerShakeDisplay();
-    showToast("Sense connexió. Comprova la xarxa per validar", "error");
-  } finally {
-    submitBtn.disabled = false;
-  }
-}
-
-function updateScoreboard() {
-  const trobades = gameState.solutions.length;
-  const objectiu = (DAILY_GAME && DAILY_GAME.total) ? DAILY_GAME.total : 22;
-  const solCountEl = document.getElementById('solutions-count');
-  const solBoxEl = document.getElementById('solutions-box');
-  const solTargetDisplay = document.getElementById('solutions-target-display');
-
-  if (solCountEl) solCountEl.innerText = trobades;
-  const totalSolEl = document.getElementById('total-solutions-count');
-  if (totalSolEl) totalSolEl.innerText = objectiu;
-  const scoreCounter = document.getElementById('score-counter');
-  if (scoreCounter) scoreCounter.innerText = gameState.score;
-
-  const pctReal = objectiu ? Math.round((trobades / objectiu) * 100) : 0;
-  const pctBarra = Math.min(pctReal, 100);
-
-  const rankBar = document.getElementById('rank-bar');
-  const rankKnob = document.getElementById('rank-knob');
-  if (rankBar) rankBar.style.width = `${pctBarra}%`;
-  if (rankKnob) rankKnob.style.left = `${pctBarra}%`;
-
-  const m50 = document.getElementById('milestone-50');
-  const m100 = document.getElementById('milestone-100');
-  const mLabel50 = document.getElementById('milestone-label-50');
-  const mLabel100 = document.getElementById('milestone-label-100');
-  const isEuler = trobades > objectiu;
-
-  if (m50) {
-    if (pctReal >= 50) m50.className = `absolute left-1/2 -translate-x-1/2 w-1.5 h-3.5 rounded-full shadow-sm transition-colors ${isEuler ? 'bg-amber-400' : 'bg-brand-red dark:bg-rose-400'}`;
-    else m50.className = "absolute left-1/2 -translate-x-1/2 w-1 h-3 rounded-full bg-white dark:bg-slate-800 shadow-sm border border-slate-300 dark:border-slate-600 transition-colors";
-  }
-
-  if (mLabel50) {
-    if (pctReal >= 50) mLabel50.className = `text-center truncate transition-colors ${isEuler ? 'text-amber-500' : 'text-brand-red dark:text-rose-400'}`;
-    else mLabel50.className = "text-center truncate transition-colors text-slate-400 dark:text-slate-500";
-  }
-  
-  if (m100) {
-    if (pctReal >= 100) m100.className = `absolute right-0.5 w-1.5 h-3.5 rounded-full shadow-sm transition-colors ${isEuler ? 'bg-amber-400' : 'bg-brand-red dark:bg-rose-400'}`;
-    else m100.className = "absolute right-0.5 w-1 h-3 rounded-full bg-white dark:bg-slate-800 shadow-sm border border-slate-300 dark:border-slate-600 transition-colors";
-  }
-
-  if (mLabel100) {
-    if (isEuler) mLabel100.className = "text-right truncate transition-colors text-amber-500 font-extrabold";
-    else if (pctReal >= 100) mLabel100.className = "text-right truncate transition-colors text-emerald-600 dark:text-emerald-400 font-extrabold";
-    else mLabel100.className = "text-right truncate transition-colors text-slate-400 dark:text-slate-500";
-  }
-
-  if (isEuler) {
-    if (rankBar) {
-      rankBar.classList.remove('from-brand-red', 'to-rose-400', 'shadow-[0_0_8px_rgba(230,57,70,0.6)]');
-      rankBar.classList.add('from-amber-400', 'to-yellow-400', 'shadow-[0_0_12px_rgba(251,191,36,0.8)]');
-    }
-    if (rankKnob) {
-      rankKnob.classList.remove('bg-slate-800', 'dark:bg-white', 'border-white', 'dark:border-slate-800');
-      rankKnob.classList.add('bg-amber-400', 'border-amber-200', 'shadow-[0_0_10px_rgba(251,191,36,0.8)]');
-    }
-  } else {
-    if (rankBar) {
-      rankBar.classList.add('from-brand-red', 'to-rose-400', 'shadow-[0_0_8px_rgba(230,57,70,0.6)]');
-      rankBar.classList.remove('from-amber-400', 'to-yellow-400', 'shadow-[0_0_12px_rgba(251,191,36,0.8)]');
-    }
-    if (rankKnob) {
-      rankKnob.classList.add('bg-slate-800', 'dark:bg-white', 'border-white', 'dark:border-slate-800');
-      rankKnob.classList.remove('bg-amber-400', 'border-amber-200', 'shadow-[0_0_10px_rgba(251,191,36,0.8)]');
-    }
-  }
-
-  const baseBoxClasses = "group flex flex-col items-center justify-center px-1 rounded-xl transition-all cursor-pointer select-none active:scale-95";
-  const nextRankHint = document.getElementById('next-rank-hint');
-  let rangText = "Principiant";
-  let hintText = "";
-
-  if (isEuler) {
-    rangText = "Euler ✨";
-    const extra = trobades - objectiu;
-    hintText = `✨ Has superat el repte amb <strong>+${extra} solucions extres</strong>! Ets al màxim nivell <strong>Euler</strong>!`;
-    if (nextRankHint) {
-      nextRankHint.innerText = "Nivell màxim!";
-      nextRankHint.className = "text-[9.5px] sm:text-[10px] font-bold text-amber-600 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 px-2 py-0.5 rounded-full border border-amber-200 dark:border-amber-800 whitespace-nowrap";
-    }
-    if (solBoxEl) solBoxEl.className = `${baseBoxClasses} bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 hover:bg-amber-100/60 dark:hover:bg-amber-900/50`;
-    if (solCountEl) solCountEl.className = "text-2xl sm:text-3xl font-black text-amber-500 font-mono";
-    if (solTargetDisplay) solTargetDisplay.innerHTML = `<span class="text-[11px] text-amber-600 dark:text-amber-400 font-extrabold ml-1">(+${extra})</span>`;
-  } else if (pctReal >= 100) {
-    rangText = "Geni 🎓";
-    hintText = `🎉 Has completat l'objectiu diari! Troba <strong>1 solució més</strong> per desbloquejar el rang secret <strong>Euler ✨</strong>.`;
-    if (nextRankHint) {
-      nextRankHint.innerText = "Euler ✨ (+1)";
-      nextRankHint.className = "text-[9.5px] sm:text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800 whitespace-nowrap";
-    }
-    if (solBoxEl) solBoxEl.className = `${baseBoxClasses} bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100/60 dark:hover:bg-emerald-900/50`;
-    if (solCountEl) solCountEl.className = "text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 font-mono";
-    if (solTargetDisplay) solTargetDisplay.innerHTML = `/ ${objectiu}+`;
-  } else if (pctReal >= 50) {
-    rangText = "Mestre/a 🎖";
-    const faltenGeni = objectiu - trobades;
-    hintText = `🎖️ Molt bé! Et falten només <strong>${faltenGeni} solucions</strong> per assolir el nivell <strong>Geni 🎓</strong>.`;
-    if (nextRankHint) {
-      nextRankHint.innerText = `Geni 🎓 (-${faltenGeni})`;
-      nextRankHint.className = "text-[9.5px] sm:text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/90 px-2 py-0.5 rounded-full border border-slate-200/70 dark:border-slate-700/70 whitespace-nowrap";
-    }
-    if (solBoxEl) solBoxEl.className = `${baseBoxClasses} hover:bg-slate-50 dark:hover:bg-slate-700/40`;
-    if (solCountEl) solCountEl.className = "text-2xl sm:text-3xl font-black text-brand-red font-mono";
-    if (solTargetDisplay) solTargetDisplay.innerHTML = `/ ${objectiu}+`;
-  } else {
-    const faltenMestre = Math.max(1, Math.ceil(objectiu * 0.5) - trobades);
-    hintText = `🎯 Et falten <strong>${faltenMestre} solucions</strong> per arribar al rang <strong>Mestre/a 🎖</strong>.`;
-    if (nextRankHint) {
-      nextRankHint.innerText = `Mestre/a 🎖 (-${faltenMestre})`;
-      nextRankHint.className = "text-[9.5px] sm:text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/90 px-2 py-0.5 rounded-full border border-slate-200/70 dark:border-slate-700/70 whitespace-nowrap";
-    }
-    if (solBoxEl) solBoxEl.className = `${baseBoxClasses} hover:bg-slate-50 dark:hover:bg-slate-700/40`;
-    if (solCountEl) solCountEl.className = "text-2xl sm:text-3xl font-black text-brand-red font-mono";
-    if (solTargetDisplay) solTargetDisplay.innerHTML = `/ ${objectiu}+`;
-  }
-
-  const rankLabel = document.getElementById('rank-label');
-  if (rankLabel) {
-    rankLabel.innerText = rangText;
-    if (isEuler) {
-      rankLabel.classList.remove('text-brand-red');
-      rankLabel.classList.add('text-amber-500');
-    } else {
-      rankLabel.classList.add('text-brand-red');
-      rankLabel.classList.remove('text-amber-500');
-    }
-  }
-  
-  const hintEl = document.getElementById('solutions-target-hint');
-  if (hintEl) hintEl.innerHTML = hintText;
-  const pillShareText = document.getElementById('pill-share-text');
-  if (pillShareText) pillShareText.textContent = `Comparteix [${trobades}/${objectiu}+]`;
-
-  const tutisCount = gameState.solutions.filter(s => s.esTuti === true).length;
-  const tutiBadge = document.getElementById('tuti-badge');
-  const tutiCountEl = document.getElementById('tuti-count');
-  
-  if (tutiBadge && tutiCountEl) {
-    if (tutisCount > 0) {
-      tutiBadge.classList.add('actiu');
-      tutiBadge.classList.remove('tuti-animacio');
-      void tutiBadge.offsetWidth;
-      tutiBadge.classList.add('tuti-animacio');
-      tutiCountEl.innerText = `x${tutisCount}`;
-      setTimeout(() => tutiBadge.classList.remove('tuti-animacio'), 650);
-    } else {
-      tutiBadge.classList.remove('actiu');
-      tutiCountEl.innerText = '';
-    }
-  }
-
-  const listContainer = document.getElementById('solutions-list-container');
-  if (listContainer) {
-    listContainer.innerHTML = '';
-    if (gameState.solutions.length === 0) {
-      listContainer.innerHTML = '<p class="text-center text-slate-500 dark:text-slate-400 py-3 text-xs">Encara no has trobat cap solució avui.</p>';
-    } else {
-      gameState.solutions.slice().reverse().forEach((sol) => {
-        const item = document.createElement('div');
-        item.className = "p-2 bg-slate-50 dark:bg-slate-700/50 rounded-lg text-xs font-mono flex justify-between items-center";
-        item.innerHTML = `<span>${sol.expression} = ${DAILY_GAME ? DAILY_GAME.target : ''} ${sol.esTuti ? '🌟' : ''}</span><span class="text-brand-red font-bold">+${sol.points}</span>`;
-        listContainer.appendChild(item);
+  </style>
+</head>
+<body class="bg-brand-bg dark:bg-slate-900 text-slate-800 dark:text-slate-100 min-h-[100dvh] flex flex-col justify-start items-center font-sans antialiased selection:bg-brand-blue selection:text-white pb-10">
+  <div id="toast-container" aria-live="polite" class="fixed top-5 z-[60] flex flex-col gap-2 items-center pointer-events-none w-full max-w-sm px-4"></div>
+  <header class="w-full max-w-lg border-b border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md sticky top-0 z-30 px-3 py-2 flex items-center justify-between shadow-sm">
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button onclick="openModal('info-modal')" aria-label="Instruccions" class="w-8 h-8 flex items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+      </button>
+      <button onclick="openYesterdayModal()" aria-label="Solucions d'ahir" title="Solucions d'ahir" class="w-8 h-8 flex items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+      </button>
+      <button onclick="printWorksheet()" aria-label="Imprimir fitxa de treball (PDF)" title="Imprimeix o desa la fitxa en PDF" class="w-8 h-8 flex items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4H7v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+      </button>
+      <button onclick="openDuelSetup()" aria-label="Mode 2 jugadors" title="Mode 2 jugadors" class="w-8 h-8 flex items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+        </svg>
+      </button>
+    </div>
+    <div class="flex items-center cursor-pointer select-none py-0.5" onclick="window.scrollTo({top:0, behavior:'smooth'})">
+      <img src="./img/logo.png" alt="Matelògic" class="block dark:hidden h-9 sm:h-11 w-auto max-w-[170px] sm:max-w-[210px] object-contain">
+      <img src="./img/logo-fosc.png" alt="Matelògic" class="hidden dark:block h-9 sm:h-11 w-auto max-w-[170px] sm:max-w-[210px] object-contain">
+    </div>
+  </header>
+
+  <main class="w-full max-w-md flex flex-col items-center justify-start px-4 pt-2.5 pb-4 gap-2">
+    <div class="relative flex items-center justify-between w-full min-h-[26px] text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1">
+      <span id="challenge-day-label" class="truncate pr-2">Carregant repte...</span>
+      
+      <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 flex items-center justify-center">
+        <div id="tuti-badge" class="tuti-badge" onclick="clickTutiBadge()" title="Tuti del dia">
+          <svg class="tuti-star-icon" viewBox="0 0 24 24">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+          </svg>
+          <span id="tuti-count" class="tuti-count"></span>
+        </div>
+      </div>
+      
+      <span id="challenge-date-label" class="whitespace-nowrap pl-2">-- / -- / ----</span>
+    </div>
+
+    <div class="w-full bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700/80 rounded-2xl p-2.5 shadow-sm grid grid-cols-3 divide-x divide-slate-100 dark:divide-slate-700/60 text-center transition-all">
+      <div class="flex flex-col items-center justify-center px-1">
+        <span class="text-[10px] font-bold tracking-wider text-slate-500 dark:text-slate-400 uppercase">Objectiu</span>
+        <span id="target-value" class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight font-mono transition-opacity">--</span>
+      </div>
+      <div id="solutions-box" onclick="openModal('solutions-modal')" role="button" aria-label="Veure solucions descobertes" class="group flex flex-col items-center justify-center px-1 rounded-xl transition-all cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700/40 active:scale-95 select-none">
+        <div class="flex items-center gap-1">
+          <span class="text-[10px] font-bold tracking-wider text-slate-500 dark:text-slate-400 uppercase">Solucions</span>
+          <svg class="w-3 h-3 text-slate-500 dark:text-slate-400 group-hover:text-brand-red transition-colors shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+          </svg>
+        </div>
+        <div class="flex items-baseline justify-center gap-0.5">
+          <span id="solutions-count" aria-live="polite" class="text-2xl sm:text-3xl font-black text-brand-red font-mono transition-transform">0</span>
+          <span id="solutions-target-display" class="text-xs font-bold text-slate-500 dark:text-slate-400 font-mono">/ <span id="total-solutions-count">--</span>+</span>
+        </div>
+      </div>
+      <div class="flex flex-col items-center justify-center px-1">
+        <span class="text-[10px] font-bold tracking-wider text-slate-500 dark:text-slate-400 uppercase">Punts</span>
+        <div class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono">
+          <span id="score-counter">0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="w-full px-1 flex flex-col gap-0.5 mt-0.5">
+      <div class="flex justify-between items-center gap-2 text-xs font-bold">
+        <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+          <span class="text-slate-500 dark:text-slate-400 truncate">Nivell: <strong id="rank-label" class="text-brand-red transition-colors duration-300">Principiant</strong></span>
+          <span id="next-rank-hint" class="text-[9.5px] sm:text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/90 px-2 py-0.5 rounded-full border border-slate-200/70 dark:border-slate-700/70 whitespace-nowrap">Mestre/a 🎖</span>
+        </div>
+        <button id="pill-share-btn" onclick="openModal('share-modal')" class="btn-share-pill shrink-0" type="button" title="Comparteix la teva partida">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true">
+            <circle cx="18" cy="5" r="3"></circle>
+            <circle cx="6" cy="12" r="3"></circle>
+            <circle cx="18" cy="19" r="3"></circle>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+          </svg>
+          <span id="pill-share-text">Comparteix [0/--+]</span>
+        </button>
+      </div>
+      <div class="w-full relative h-5 flex items-center mt-0.5">
+        <div class="w-full bg-slate-200/80 dark:bg-slate-700/80 h-2.5 rounded-full shadow-inner relative">
+          <div id="rank-bar" class="absolute left-0 top-0 h-full w-0 bg-gradient-to-r from-brand-red to-rose-400 transition-all duration-500 ease-out rounded-full shadow-[0_0_8px_rgba(230,57,70,0.6)] z-10"></div>
+          <div class="absolute inset-0 flex items-center pointer-events-none z-20">
+            <div id="milestone-50" class="absolute left-1/2 -translate-x-1/2 w-1 h-3 rounded-full bg-white dark:bg-slate-800 shadow-sm border border-slate-300 dark:border-slate-600 transition-colors"></div>
+            <div id="milestone-100" class="absolute right-0.5 w-1 h-3 rounded-full bg-white dark:bg-slate-800 shadow-sm border border-slate-300 dark:border-slate-600 transition-colors"></div>
+          </div>
+        </div>
+        <div id="rank-knob" class="absolute top-1/2 -translate-y-1/2 -ml-2.5 w-5 h-5 bg-slate-800 dark:bg-white border-[3px] border-white dark:border-slate-800 rounded-full shadow-md transition-all duration-500 ease-out z-30" style="left: 0%;"></div>
+      </div>
+      <div class="w-full grid grid-cols-3 items-center text-[9px] sm:text-[10px] font-bold text-slate-400 dark:text-slate-500 select-none pointer-events-none px-0.5">
+        <span class="text-left truncate">Principiant</span>
+        <span id="milestone-label-50" class="text-center truncate transition-colors">Mestre/a 🎖</span>
+        <span id="milestone-label-100" class="text-right truncate transition-colors">Geni 🎓</span>
+      </div>
+    </div>
+
+    <div class="w-full relative flex items-center gap-1 mt-1">
+      <button onclick="moveCursor(-1)" aria-label="Moure cursor a l'esquerra" class="h-12 w-8 shrink-0 flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-white active:scale-95 transition-all text-sm font-bold shadow-xs">
+        ‹
+      </button>
+      
+      <div class="grow relative min-w-0">
+        <button id="recall-last-btn" onclick="recallLastExpression()" type="button" title="Recupera i edita l'última operació" aria-label="Recuperar l'última operació" class="hidden absolute -top-3 left-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-600 dark:text-slate-200 font-bold text-[10px] px-2.5 py-0.5 rounded-full shadow-xs border border-slate-200/90 dark:border-slate-600 transition-all active:scale-95 z-20 flex items-center gap-1">
+          <span>↺</span><span>Última</span>
+        </button>
+        <div id="assist-result" class="hidden absolute -top-3 right-1.5 bg-brand-blue text-white font-black text-xs px-2.5 py-0.5 rounded-full shadow-sm border border-blue-400 dark:border-blue-500 pointer-events-none z-20"></div>
+        <div id="display-container" onclick="handleDisplayClick(event)" ondblclick="handleDisplayDoubleClick()" class="display-scroll w-full h-14 bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 rounded-2xl px-3 flex items-center font-mono font-bold tracking-wider text-slate-800 dark:text-white shadow-inner overflow-x-auto whitespace-nowrap cursor-text select-none">
+          <div id="display-tokens" class="flex items-center min-w-full justify-center transition-all"></div>
+        </div>
+      </div>
+      
+      <button onclick="moveCursor(1)" aria-label="Moure cursor a la dreta" class="h-12 w-8 shrink-0 flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-white active:scale-95 transition-all text-sm font-bold shadow-xs">
+        ›
+      </button>
+    </div>
+
+    <div id="honeycomb-container" class="honeycomb-grid mt-1 mb-1.5 select-none transition-opacity duration-300 opacity-60">
+      <div class="hex-row">
+        <button id="hex-0" onclick="handleHexClick(0)" aria-label="Xifra exterior 1" class="hex-cell hex-cell-blue w-20 h-20 text-white flex items-center justify-center font-mono text-3xl font-black">-</button>
+        <button id="hex-1" onclick="handleHexClick(1)" aria-label="Xifra exterior 2" class="hex-cell hex-cell-blue w-20 h-20 text-white flex items-center justify-center font-mono text-3xl font-black">-</button>
+      </div>
+      <div class="hex-row hex-row-offset z-10">
+        <button id="hex-2" onclick="handleHexClick(2)" aria-label="Xifra exterior 3" class="hex-cell hex-cell-blue w-20 h-20 text-white flex items-center justify-center font-mono text-3xl font-black">-</button>
+        <button id="hex-center" onclick="handleHexCenterClick()" aria-label="Dígit central obligatori" class="hex-cell hex-cell-red w-20 h-20 text-white flex items-center justify-center font-mono text-3xl font-black">
+          <span id="center-val">-</span>
+        </button>
+        <button id="hex-3" onclick="handleHexClick(3)" aria-label="Xifra exterior 4" class="hex-cell hex-cell-blue w-20 h-20 text-white flex items-center justify-center font-mono text-3xl font-black">-</button>
+      </div>
+      <div class="hex-row">
+        <button id="hex-4" onclick="handleHexClick(4)" aria-label="Xifra exterior 5" class="hex-cell hex-cell-blue w-20 h-20 text-white flex items-center justify-center font-mono text-3xl font-black">-</button>
+        <button id="hex-5" onclick="handleHexClick(5)" aria-label="Xifra exterior 6" class="hex-cell hex-cell-blue w-20 h-20 text-white flex items-center justify-center font-mono text-3xl font-black">-</button>
+      </div>
+    </div>
+
+    <div class="w-full grid grid-cols-6 gap-1.5 max-w-sm mt-0.5">
+      <button onclick="appendChar('+')" aria-label="Sumar" class="key-3d h-11 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white font-mono font-bold text-xl rounded-xl flex items-center justify-center">+</button>
+      <button onclick="appendChar('−')" aria-label="Restar" class="key-3d h-11 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white font-mono font-bold text-xl rounded-xl flex items-center justify-center">−</button>
+      <button onclick="appendChar('×')" aria-label="Multiplicar" class="key-3d h-11 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white font-mono font-bold text-xl rounded-xl flex items-center justify-center">×</button>
+      <button onclick="appendChar('÷')" aria-label="Dividir" class="key-3d h-11 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white font-mono font-bold text-xl rounded-xl flex items-center justify-center">÷</button>
+      <button onclick="appendChar('(')" aria-label="Obrir parèntesi" class="key-3d h-11 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-mono font-bold text-lg rounded-xl flex items-center justify-center">(</button>
+      <button onclick="appendChar(')')" aria-label="Tancar parèntesi" class="key-3d h-11 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-mono font-bold text-lg rounded-xl flex items-center justify-center">)</button>
+    </div>
+
+    <div class="w-full grid grid-cols-3 gap-2.5 max-w-sm mt-1">
+      <button id="delete-btn" aria-label="Suprimeix l'últim caràcter o buida l'expressió mantenint premut" class="key-3d h-12 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-sm rounded-full active:scale-95 transition-all flex items-center justify-center text-slate-600 dark:text-slate-300">
+        Suprimeix
+      </button>
+      <button onclick="shuffleOuterHexagons()" aria-label="Barrejar les xifres exteriors" title="Barreja les xifres (Espai)" class="key-3d h-12 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full flex items-center justify-center">
+        <svg class="w-5 h-5 text-slate-600 dark:text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+      </button>
+      <button id="submit-btn" onclick="handleSubmit()" aria-label="Introdueix l'operació per validar" class="key-3d h-12 bg-brand-red text-white font-bold text-sm rounded-full shadow-md">
+        Introdueix
+      </button>
+    </div>
+  </main>
+
+  <div id="duel-setup-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-sm w-full p-5 shadow-2xl flex flex-col gap-4 animate-pop border border-slate-200/80 dark:border-slate-700/80">
+      <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/60 pb-2.5">
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded-full bg-red-50 dark:bg-red-950/50 flex items-center justify-center text-brand-red">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+            </svg>
+          </div>
+          <h3 class="text-lg font-black text-slate-900 dark:text-white">Mode 2 jugadors/es</h3>
+        </div>
+        <button onclick="closeModal('duel-setup-modal')" aria-label="Tancar" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg font-bold">✕</button>
+      </div>
+
+      <div id="duel-content-local" class="space-y-3 text-xs block">
+        <div class="bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 p-3">
+          <span class="font-bold text-slate-700 dark:text-slate-300 block mb-2 uppercase tracking-wider text-[10px]">🎯 Tria del rusc</span>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="duel-opt-rusc-avui" onclick="setDuelRusc('avui')" class="py-2 px-3 rounded-xl border-2 border-brand-red bg-red-50 dark:bg-red-950/40 text-brand-red font-bold text-xs transition-all">Repte d'avui</button>
+            <button id="duel-opt-rusc-atzar" onclick="setDuelRusc('atzar')" class="py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-xs transition-all">Rusc a l'atzar</button>
+          </div>
+        </div>
+        <div class="bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 p-3">
+          <span class="font-bold text-slate-700 dark:text-slate-300 block mb-2 uppercase tracking-wider text-[10px]">⏱️ Temps per torn</span>
+          <div class="grid grid-cols-4 gap-1.5">
+            <button id="duel-opt-temps-30" onclick="setDuelTemps(30)" class="py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono font-bold text-xs transition-all">30s</button>
+            <button id="duel-opt-temps-45" onclick="setDuelTemps(45)" class="py-2 rounded-xl border-2 border-brand-red bg-red-50 dark:bg-red-950/40 text-brand-red font-mono font-bold text-xs transition-all">45s</button>
+            <button id="duel-opt-temps-60" onclick="setDuelTemps(60)" class="py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono font-bold text-xs transition-all">60s</button>
+            <button id="duel-opt-temps-0" onclick="setDuelTemps(0)" class="py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-[11px] transition-all">Sense</button>
+          </div>
+        </div>
+        <div class="bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 p-3">
+          <span class="font-bold text-slate-700 dark:text-slate-300 block mb-2 uppercase tracking-wider text-[10px]">🏁 Durada del duel</span>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="duel-opt-rondes-3" onclick="setDuelRondes(3)" class="py-2 px-3 rounded-xl border-2 border-brand-red bg-red-50 dark:bg-red-950/40 text-brand-red font-bold text-xs transition-all">3 rondes</button>
+            <button id="duel-opt-rondes-5" onclick="setDuelRondes(5)" class="py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-xs transition-all">5 rondes</button>
+          </div>
+        </div>
+        <div class="flex flex-col gap-2 pt-1">
+          <button onclick="startDuelGame()" class="key-3d w-full py-3 rounded-full bg-brand-red text-white font-bold text-sm shadow-md transition-all">Comença el Duel</button>
+          <span class="text-[10px] text-slate-400 text-center">Les fórmules no es poden repetir.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="duel-screen" class="fixed inset-0 bg-brand-bg dark:bg-slate-900 text-slate-800 dark:text-slate-100 z-40 hidden flex flex-col justify-start items-center overflow-y-auto pb-8">
+    <div class="w-full max-w-6xl border-b border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md sticky top-0 z-30 px-3 sm:px-5 py-2 flex items-center justify-between shadow-sm">
+      <div class="flex items-center gap-2">
+        <button onclick="exitDuelConfirm()" aria-label="Tornar al mode individual" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+          <span>Surt del duel</span>
+        </button>
+        <button onclick="openDuelSetup()" aria-label="Configuració del duel" title="Canvia opcions del duel" class="w-8 h-8 flex items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
+        </button>
+      </div>
+      <div class="flex items-center select-none py-0.5">
+        <img src="./img/logo.png" alt="Matelògic" class="block dark:hidden h-8 sm:h-10 w-auto object-contain">
+        <img src="./img/logo-fosc.png" alt="Matelògic" class="hidden dark:block h-8 sm:h-10 w-auto object-contain">
+      </div>
+    </div>
+    <div class="w-full max-w-6xl px-3 sm:px-5 pt-2.5 pb-4 grid grid-cols-2 lg:grid-cols-12 gap-2.5 lg:gap-5 items-start my-auto">
+      
+      <div id="duel-box-blau" class="col-span-1 lg:col-span-3 order-1 lg:order-1 bg-white dark:bg-slate-800 border-2 border-slate-200/90 dark:border-slate-700/80 rounded-2xl p-3 sm:p-4 shadow-sm transition-all duration-300 flex flex-col justify-between">
+        <div>
+          <div class="flex flex-col sm:flex-row items-center sm:justify-between gap-1 mb-1.5 text-center sm:text-left">
+            <div class="flex items-center justify-center sm:justify-start gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-brand-blue shrink-0"></span>
+              <span class="text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">Equip Blau</span>
+            </div>
+            <span id="duel-badge-turn-blau" class="hidden text-[9px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-sky-100 dark:bg-sky-950/80 text-brand-blueDark dark:text-brand-blue text-center inline-flex items-center justify-center whitespace-nowrap mx-auto sm:mx-0">Torn actiu</span>
+          </div>
+          <div class="flex items-baseline justify-center sm:justify-start gap-1">
+            <span id="duel-score-blau" class="text-2xl sm:text-3xl lg:text-4xl font-black font-mono text-slate-900 dark:text-white">0</span>
+            <span class="text-[10px] font-bold uppercase text-slate-400">punts</span>
+          </div>
+        </div>
+        <div class="mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-700/60">
+          <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+            <span>Solucions</span>
+            <span id="duel-count-blau" class="font-mono text-slate-500 dark:text-slate-400">0</span>
+          </div>
+          <div id="duel-list-blau" class="max-h-24 sm:max-h-36 lg:max-h-64 overflow-y-auto pr-1 flex flex-col gap-1.5 font-mono text-[11px]">
+            <p class="text-slate-400 dark:text-slate-500 text-[11px] font-sans py-1">Cap operació resolta</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-span-2 lg:col-span-6 order-3 lg:order-2 w-full max-w-md mx-auto flex flex-col items-center gap-2">
+        <div class="flex items-center justify-between w-full text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-2">
+          <span id="duel-rusc-label">Mode 2 jugadors/es</span>
+          <span id="duel-turn-indicator" class="font-extrabold text-brand-blueDark dark:text-brand-blue">Torn: Equip Blau</span>
+        </div>
+        <div class="w-full bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700/80 rounded-2xl p-2.5 shadow-sm grid grid-cols-3 divide-x divide-slate-100 dark:divide-slate-700/60 text-center transition-all">
+          <div class="flex flex-col items-center justify-center px-1">
+            <span class="text-[10px] font-bold tracking-wider text-slate-500 dark:text-slate-400 uppercase">Objectiu</span>
+            <span id="duel-target-val" class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight font-mono">--</span>
+          </div>
+          <div class="flex flex-col items-center justify-center px-1">
+            <span class="text-[10px] font-bold tracking-wider text-slate-500 dark:text-slate-400 uppercase">Ronda</span>
+            <div class="flex items-baseline justify-center gap-0.5 font-mono">
+              <span id="duel-round-current" class="text-2xl sm:text-3xl font-black text-brand-red">1</span>
+              <span class="text-xs font-bold text-slate-500 dark:text-slate-400">/ <span id="duel-round-total">3</span></span>
+            </div>
+          </div>
+          <div class="flex flex-col items-center justify-center px-1">
+            <span class="text-[10px] font-bold tracking-wider text-slate-500 dark:text-slate-400 uppercase">Temps</span>
+            <span id="duel-timer-val" class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono">45s</span>
+          </div>
+        </div>
+        
+        <div class="w-full relative flex items-center gap-1 mt-0.5">
+          <button onclick="moveDuelCursor(-1)" aria-label="Moure cursor a l'esquerra" class="h-12 w-8 shrink-0 flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-white active:scale-95 transition-all text-sm font-bold shadow-xs">‹</button>
+          
+          <div class="grow relative min-w-0">
+            <div id="duel-assist-result" class="hidden absolute -top-2.5 right-1.5 bg-brand-blue text-white font-black text-xs px-2.5 py-0.5 rounded-full shadow-sm border border-blue-400 dark:border-blue-500 pointer-events-none z-20"></div>
+            <div id="duel-display-container" onclick="handleDuelDisplayClick(event)" class="display-scroll w-full h-14 bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 rounded-2xl px-3 flex items-center font-mono font-bold tracking-wider text-slate-800 dark:text-white shadow-inner overflow-x-auto whitespace-nowrap cursor-text select-none">
+              <div id="duel-display-tokens" class="flex items-center min-w-full justify-center transition-all"></div>
+            </div>
+          </div>
+
+          <button onclick="moveDuelCursor(1)" aria-label="Moure cursor a la dreta" class="h-12 w-8 shrink-0 flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-white active:scale-95 transition-all text-sm font-bold shadow-xs">›</button>
+        </div>
+
+        <div class="honeycomb-grid my-1.5 select-none">
+          <div class="hex-row">
+            <button id="duel-hex-0" onclick="handleDuelHexClick(0)" class="hex-cell hex-cell-blue w-20 h-20 text-white flex items-center justify-center font-mono text-3xl font-black">-</button>
+            <button id="duel-hex-1" onclick="handleDuelHexClick(1)" class="hex-cell hex-cell-blue w-20 h-20 text-white flex items-center justify-center font-mono text-3xl font-black">-</button>
+          </div>
+          <div class="hex-row hex-row-offset z-10">
+            <button id="duel-hex-2" onclick="handleDuelHexClick(2)" class="hex-cell hex-cell-blue w-20 h-20 text-white flex items-center justify-center font-mono text-3xl font-black">-</button>
+            <button id="duel-hex-center" onclick="handleDuelHexCenterClick()" class="hex-cell hex-cell-red w-20 h-20 text-white flex items-center justify-center font-mono text-3xl font-black"><span id="duel-center-val">-</span></button>
+            <button id="duel-hex-3" onclick="handleDuelHexClick(3)" class="hex-cell hex-cell-blue w-20 h-20 text-white flex items-center justify-center font-mono text-3xl font-black">-</button>
+          </div>
+          <div class="hex-row">
+            <button id="duel-hex-4" onclick="handleDuelHexClick(4)" class="hex-cell hex-cell-blue w-20 h-20 text-white flex items-center justify-center font-mono text-3xl font-black">-</button>
+            <button id="duel-hex-5" onclick="handleDuelHexClick(5)" class="hex-cell hex-cell-blue w-20 h-20 text-white flex items-center justify-center font-mono text-3xl font-black">-</button>
+          </div>
+        </div>
+        <div class="w-full grid grid-cols-6 gap-1.5 max-w-sm mt-0.5">
+          <button onclick="appendDuelChar('+')" aria-label="Sumar" class="key-3d h-11 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white font-mono font-bold text-xl rounded-xl flex items-center justify-center">+</button>
+          <button onclick="appendDuelChar('−')" aria-label="Restar" class="key-3d h-11 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white font-mono font-bold text-xl rounded-xl flex items-center justify-center">−</button>
+          <button onclick="appendDuelChar('×')" aria-label="Multiplicar" class="key-3d h-11 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white font-mono font-bold text-xl rounded-xl flex items-center justify-center">×</button>
+          <button onclick="appendDuelChar('÷')" aria-label="Dividir" class="key-3d h-11 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white font-mono font-bold text-xl rounded-xl flex items-center justify-center">÷</button>
+          <button onclick="appendDuelChar('(')" aria-label="Obrir parèntesi" class="key-3d h-11 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-mono font-bold text-lg rounded-xl flex items-center justify-center">(</button>
+          <button onclick="appendDuelChar(')')" aria-label="Tancar parèntesi" class="key-3d h-11 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-mono font-bold text-lg rounded-xl flex items-center justify-center">)</button>
+        </div>
+        <div class="w-full grid grid-cols-4 gap-2 max-w-sm mt-1">
+          <button id="duel-delete-btn" aria-label="Suprimeix" class="key-3d h-12 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-xs sm:text-sm rounded-full active:scale-95 transition-all text-slate-600 dark:text-slate-300">
+            Suprimeix
+          </button>
+          <button onclick="shuffleDuelHexagons()" aria-label="Barrejar les xifres" title="Barreja les xifres (Espai)" class="key-3d h-12 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full flex items-center justify-center">
+            <svg class="w-5 h-5 text-slate-600 dark:text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+          </button>
+          <button onclick="duelPassTurn()" aria-label="Passar el torn" class="key-3d h-12 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs sm:text-sm rounded-full active:scale-95 transition-all">Passa</button>
+          <button onclick="submitDuelTurn()" aria-label="Introdueix l'operació" class="key-3d h-12 bg-brand-red text-white font-bold text-xs sm:text-sm rounded-full shadow-md">Introdueix</button>
+        </div>
+        <p class="text-[11px] text-slate-400 dark:text-slate-500 text-center mt-1">Les fórmules no es poden repetir.</p>
+      </div>
+      
+      <div id="duel-box-vermell" class="col-span-1 lg:col-span-3 order-2 lg:order-3 bg-white dark:bg-slate-800 border-2 border-slate-200/90 dark:border-slate-700/80 rounded-2xl p-3 sm:p-4 shadow-sm transition-all duration-300 flex flex-col justify-between">
+        <div>
+          <div class="flex flex-col sm:flex-row items-center sm:justify-between gap-1 mb-1.5 text-center sm:text-left">
+            <div class="flex items-center justify-center sm:justify-start gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-brand-red shrink-0"></span>
+              <span class="text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">Equip Vermell</span>
+            </div>
+            <span id="duel-badge-turn-vermell" class="hidden text-[9px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-red-100 dark:bg-red-950/80 text-brand-red text-center inline-flex items-center justify-center whitespace-nowrap mx-auto sm:mx-0">Torn actiu</span>
+          </div>
+          <div class="flex items-baseline justify-center sm:justify-start gap-1">
+            <span id="duel-score-vermell" class="text-2xl sm:text-3xl lg:text-4xl font-black font-mono text-slate-900 dark:text-white">0</span>
+            <span class="text-[10px] font-bold uppercase text-slate-400">punts</span>
+          </div>
+        </div>
+        <div class="mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-700/60">
+          <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+            <span>Solucions</span>
+            <span id="duel-count-vermell" class="font-mono text-slate-500 dark:text-slate-400">0</span>
+          </div>
+          <div id="duel-list-vermell" class="max-h-24 sm:max-h-36 lg:max-h-64 overflow-y-auto pr-1 flex flex-col gap-1.5 font-mono text-[11px]">
+            <p class="text-slate-400 dark:text-slate-500 text-[11px] font-sans py-1">Cap operació resolta</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="duel-winner-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl flex flex-col gap-4 text-center animate-pop border border-slate-200/80 dark:border-slate-700/80">
+      <div class="w-14 h-14 bg-red-50 dark:bg-red-950/40 border border-red-100 dark:border-red-900/50 rounded-2xl flex items-center justify-center mx-auto p-2.5 shadow-inner">
+        <img src="./favicon.png?v=4" alt="Matelògic" class="w-full h-full object-contain">
+      </div>
+      <div>
+        <h3 id="duel-winner-title" class="text-lg font-black text-slate-900 dark:text-white">Victòria de l'Equip Blau!</h3>
+        <p id="duel-winner-subtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-1">Gran duel de càlcul mental!</p>
+      </div>
+      <div class="w-full bg-slate-50 dark:bg-slate-900/80 border border-slate-200/60 dark:border-slate-700/60 rounded-2xl p-3 grid grid-cols-2 divide-x divide-slate-200 dark:divide-slate-700 text-center">
+        <div class="flex flex-col items-center justify-center px-1">
+          <span class="text-[10px] font-bold tracking-wider text-brand-blueDark dark:text-brand-blue uppercase">Equip Blau</span>
+          <span id="duel-final-score-blau" class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono">0</span>
+        </div>
+        <div class="flex flex-col items-center justify-center px-1">
+          <span class="text-[10px] font-bold tracking-wider text-brand-red uppercase">Equip Vermell</span>
+          <span id="duel-final-score-vermell" class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono">0</span>
+        </div>
+      </div>
+      <div class="flex flex-col gap-2 mt-1">
+        <button onclick="startDuelGame()" class="key-3d w-full py-3 rounded-full bg-brand-red text-white font-bold text-sm shadow-md">Torna a jugar</button>
+        <button onclick="closeModal('duel-winner-modal'); openDuelSetup();" class="w-full py-2.5 rounded-full bg-slate-100 dark:bg-slate-700 font-bold text-xs text-slate-700 dark:text-slate-200">Canvia la configuració</button>
+        <button onclick="closeModal('duel-winner-modal'); exitDuel();" class="text-xs text-slate-400 hover:underline mt-1">Tornar al joc individual</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="info-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-sm w-full shadow-2xl flex flex-col max-h-[92vh] overflow-hidden animate-pop border border-slate-200/80 dark:border-slate-700/80">
+      
+      <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/60 p-4 sm:p-5 shrink-0 bg-white dark:bg-slate-800 z-10">
+        <h3 class="text-xl font-black text-slate-900 dark:text-white tracking-tight">Ajustos i Ajuda</h3>
+        <button onclick="closeModal('info-modal')" aria-label="Tancar" class="w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors font-bold">✕</button>
+      </div>
+
+      <div class="overflow-y-auto p-4 sm:p-5 space-y-6 display-scroll">
+        
+        <div class="space-y-3">
+          <h4 class="text-[10px] font-extrabold uppercase tracking-widest text-slate-400 pl-1">Configuració</h4>
+          
+          <div class="bg-slate-50 dark:bg-slate-900/50 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 transition-colors">
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-bold text-sm text-slate-800 dark:text-slate-100">Mode Assistit</span>
+              <div class="inline-flex bg-white dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs">
+                <button id="assist-btn-off" onclick="setAssistMode(false)" class="px-2.5 py-1 rounded-lg text-[11px] transition-all bg-brand-red text-white font-bold shadow-xs">Desactivat</button>
+                <button id="assist-btn-on" onclick="setAssistMode(true)" class="px-2.5 py-1 rounded-lg text-[11px] transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">Activat</button>
+              </div>
+            </div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-2.5 leading-relaxed">Calcula i mostra el resultat en temps real mentre escrius. Ideal per aprendre i jugar sense pressió.</p>
+            <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 flex items-center font-mono text-xs font-bold text-slate-800 dark:text-slate-200 shadow-inner">
+              <span>9 + 4 × 2</span> <span class="ml-auto text-brand-blue font-black tracking-wider">(= 17)</span>
+            </div>
+          </div>
+
+          <div class="bg-slate-50 dark:bg-slate-900/50 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between transition-colors">
+            <span class="font-bold text-sm text-slate-800 dark:text-slate-100">Aspecte visual</span>
+            <div class="inline-flex bg-white dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs">
+              <button id="theme-btn-system" onclick="setAppTheme('system')" class="px-2.5 py-1 rounded-lg text-[11px] transition-all">Sistema</button>
+              <button id="theme-btn-light" onclick="setAppTheme('light')" class="px-2.5 py-1 rounded-lg text-[11px] transition-all">Clar</button>
+              <button id="theme-btn-dark" onclick="setAppTheme('dark')" class="px-2.5 py-1 rounded-lg text-[11px] transition-all">Fosc</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <h4 class="text-[10px] font-extrabold uppercase tracking-widest text-slate-400 pl-1">Com s'hi juga</h4>
+          
+          <div class="space-y-2.5">
+            <div class="bg-slate-50 dark:bg-slate-900/50 p-3 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex gap-3.5 items-center transition-colors">
+              <div class="w-10 h-10 shrink-0 bg-white dark:bg-slate-800 rounded-xl border-2 border-slate-200 dark:border-slate-700 flex items-center justify-center text-[17px] font-black text-slate-800 dark:text-white font-mono shadow-sm" id="info-target-val">--</div>
+              <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">Troba operacions matemàtiques que donin exactament el <strong>Nombre objectiu</strong>.</p>
+            </div>
+
+            <div class="bg-slate-50 dark:bg-slate-900/50 p-3 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex gap-3.5 items-center transition-colors">
+              <div class="w-10 h-10 shrink-0 bg-gradient-to-b from-brand-red to-[#db2c3b] rounded-xl flex items-center justify-center text-xl font-black text-white font-mono shadow-[0_2px_8px_rgba(230,57,70,0.4)]" id="info-center-val">-</div>
+              <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">El <strong>dígit central vermell</strong> s'ha d'utilitzar obligatòriament a cada fórmula.</p>
+            </div>
+
+            <div class="bg-slate-50 dark:bg-slate-900/50 p-3 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex gap-3.5 items-center transition-colors">
+              <div class="w-10 h-10 shrink-0 bg-white dark:bg-slate-800 rounded-xl border-2 border-slate-200 dark:border-slate-700 flex flex-col items-center justify-center text-brand-blue font-black shadow-sm">
+                <span class="text-[10px] uppercase tracking-wider leading-none">1 cop</span>
+              </div>
+              <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">Pots fer servir cadascuna de les xifres del rusc com a <strong>màxim una vegada</strong> per càlcul.</p>
+            </div>
+            
+            <div class="bg-slate-50 dark:bg-slate-900/50 p-3 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex gap-3.5 items-center transition-colors">
+              <div class="w-10 h-10 shrink-0 bg-white dark:bg-slate-800 rounded-xl border-2 border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-500 dark:text-slate-400 shadow-sm font-mono text-base font-black">
+                ( )
+              </div>
+              <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">Les <strong>multiplicacions i divisions</strong> es resolen abans que les sumes i restes. Utilitza <strong>( )</strong> per canviar l'ordre.</p>
+            </div>
+
+            <div class="bg-slate-50 dark:bg-slate-900/50 p-3 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex gap-3.5 items-center transition-colors">
+              <div class="w-10 h-10 shrink-0 bg-white dark:bg-slate-800 rounded-xl border-2 border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-500 dark:text-slate-400 shadow-sm">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
+              </div>
+              <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">Les divisions han de ser <strong>exactes</strong>. S'aplica la <strong>propietat commutativa</strong> per defecte.</p>
+            </div>
+
+            <div class="bg-amber-50 dark:bg-amber-950/40 p-3 rounded-2xl border border-amber-200 dark:border-amber-800/60 flex gap-3.5 items-center transition-colors">
+              <div class="w-10 h-10 shrink-0 bg-gradient-to-br from-amber-300 to-amber-500 rounded-xl flex items-center justify-center shadow-[0_2px_8px_rgba(245,158,11,0.4)]">
+                 <svg class="w-5 h-5 text-white drop-shadow-sm" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+              </div>
+              <p class="text-[11px] text-amber-900 dark:text-amber-200 leading-snug"><strong>TUTI:</strong> Si aconsegueixes arribar a l'objectiu combinant els 7 dígits, guanyes 20 punts extra!</p>
+            </div>
+
+            <div class="bg-slate-50 dark:bg-slate-900/50 p-3 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex gap-3.5 items-center transition-colors">
+              <div class="w-10 h-10 shrink-0 bg-white dark:bg-slate-800 rounded-xl border-2 border-slate-200 dark:border-slate-700 flex items-center justify-center text-emerald-500 dark:text-emerald-400 shadow-sm">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+              </div>
+              <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">Projecte sense ànim de lucre i sense anuncis. Les teves partides es guarden <strong>només al teu dispositiu</strong> de forma 100% privada.</p>
+            </div>
+          </div>
+          
+        </div>
+
+      </div>
+
+      <div class="border-t border-slate-100 dark:border-slate-700/60 p-4 sm:p-5 shrink-0 bg-slate-50/80 dark:bg-slate-900/80 flex flex-col items-center gap-3 backdrop-blur-sm z-10">
+         <button onclick="closeModal('info-modal')" class="w-full py-3.5 rounded-xl bg-brand-red text-white font-bold text-sm shadow-lg active:scale-[0.98] transition-all">Desa i continua jugant</button>
+         <div class="flex flex-col items-center gap-0.5 mt-1">
+           <span class="text-[9px] font-bold uppercase tracking-widest text-slate-400">Projecte sense ànim de lucre</span>
+           <a href="mailto:hola@matelogic.cat" class="text-[11px] text-slate-500 dark:text-slate-400 hover:text-brand-red font-bold transition-colors">hola@matelogic.cat</a>
+         </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div id="solutions-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl flex flex-col gap-4 max-h-[85vh] animate-pop">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-black text-slate-900 dark:text-white">Solucions descobertes</h3>
+        <button onclick="closeModal('solutions-modal')" aria-label="Tancar finestra de solucions" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg font-bold">✕</button>
+      </div>
+      <div id="solutions-target-hint" class="bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-700/80 p-2.5 rounded-xl text-xs text-slate-600 dark:text-slate-300">Carregant estat...</div>
+      <div id="solutions-list-container" class="overflow-y-auto max-h-60 pr-1 flex flex-col gap-2"></div>
+      <button onclick="closeModal('solutions-modal')" class="w-full py-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 font-bold text-sm">Tanca</button>
+    </div>
+  </div>
+
+  <div id="yesterday-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl flex flex-col gap-4 max-h-[85vh] animate-pop">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-black text-slate-900 dark:text-white">Solucions d'ahir</h3>
+        <button onclick="closeModal('yesterday-modal')" aria-label="Tancar finestra d'ahir" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg font-bold">✕</button>
+      </div>
+      <div class="bg-slate-50 dark:bg-slate-900 p-2.5 rounded-xl flex justify-between text-xs font-mono border border-slate-200/70 dark:border-slate-700/70">
+        <span>Objectiu: <strong id="yesterday-target">--</strong></span>
+        <span>Centre: <strong id="yesterday-center" class="text-brand-red">--</strong></span>
+      </div>
+      <div id="yesterday-list-container" class="overflow-y-auto max-h-60 pr-1 flex flex-col gap-2 font-mono text-xs"></div>
+      <button onclick="closeModal('yesterday-modal')" class="w-full py-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 font-bold text-sm">Tanca</button>
+    </div>
+  </div>
+
+  <div id="share-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-sm w-full p-5 shadow-2xl flex flex-col gap-3.5 text-center animate-pop max-h-[92vh] overflow-y-auto display-scroll border border-slate-200/80 dark:border-slate-700/80">
+      <div class="flex items-center justify-between shrink-0">
+        <h3 class="text-lg font-black text-slate-900 dark:text-white">Comparteix el teu progrés</h3>
+        <button onclick="closeModal('share-modal')" aria-label="Tancar" class="w-7 h-7 flex items-center justify-center rounded-full bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 text-sm font-bold">✕</button>
+      </div>
+
+      <div id="share-visual-card" class="shrink-0 relative overflow-hidden rounded-2xl bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white p-4 shadow-sm border border-slate-200 dark:border-slate-700/80 flex flex-col gap-3 text-left transition-colors">
+        <div class="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-700/70 pb-2.5">
+          <div class="flex items-center">
+            <img src="./img/logo.png" alt="Matelògic" class="block dark:hidden h-6 w-auto object-contain">
+            <img src="./img/logo-fosc.png" alt="Matelògic" class="hidden dark:block h-6 w-auto object-contain">
+          </div>
+          <span id="share-modal-num" class="font-mono text-xs font-bold text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 px-2.5 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">#000</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 text-center bg-white dark:bg-slate-800/80 rounded-xl p-2.5 border border-slate-200/80 dark:border-slate-700/60 shadow-2xs">
+          <div>
+            <span class="text-[9px] uppercase tracking-wider text-slate-400 font-bold block">Objectiu</span>
+            <span id="share-modal-target" class="font-mono font-black text-xl text-slate-900 dark:text-white">0</span>
+          </div>
+          <div class="border-x border-slate-100 dark:border-slate-700/60">
+            <span class="text-[9px] uppercase tracking-wider text-slate-400 font-bold block">Solucions</span>
+            <span class="font-mono font-black text-xl text-brand-red"><span id="share-modal-count">0</span><span class="text-xs text-slate-400">/<span id="share-modal-total">0</span>+</span></span>
+          </div>
+          <div>
+            <span class="text-[9px] uppercase tracking-wider text-slate-400 font-bold block">Punts</span>
+            <span id="share-modal-score" class="font-mono font-black text-xl text-slate-900 dark:text-amber-400">0</span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between px-1">
+          <div>
+            <span class="text-[9px] uppercase tracking-wider text-slate-400 font-bold block">Rang actual</span>
+            <span id="share-modal-rank" class="font-extrabold text-base text-brand-red dark:text-rose-400">Principiant</span>
+          </div>
+          <div class="text-right">
+            <span class="text-[9px] uppercase tracking-wider text-slate-400 font-bold block">Tutis</span>
+            <span id="share-modal-tutis" class="font-mono font-black text-sm text-slate-400">☆ 0</span>
+          </div>
+        </div>
+
+        <div class="w-full bg-slate-200 dark:bg-slate-700/70 h-2 rounded-full overflow-hidden">
+          <div id="share-card-bar" class="h-full bg-gradient-to-r from-brand-red to-rose-400 rounded-full transition-all duration-300" style="width: 0%;"></div>
+        </div>
+
+        <div class="flex justify-between items-center text-[9.5px] text-slate-400 pt-0.5">
+          <span id="share-modal-date" class="font-mono">--/--/----</span>
+          <span class="font-bold text-slate-500 dark:text-slate-300">www.matelogic.cat</span>
+        </div>
+      </div>
+
+      <div class="shrink-0 bg-slate-100/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 py-2 px-3 rounded-xl flex items-center justify-between">
+        <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Proper repte en:</span>
+        <span id="countdown-timer" class="font-mono font-bold text-sm text-brand-red">--:--:--</span>
+      </div>
+
+      <div class="shrink-0 grid grid-cols-2 gap-2">
+        <button onclick="copyShareText()" id="copy-btn" class="w-full py-2.5 px-3 rounded-xl bg-brand-red text-white font-bold text-xs shadow-md active:scale-98 transition-transform flex items-center justify-center gap-1.5">
+          <span>📋</span> Copiar text
+        </button>
+        <button onclick="shareVisualCard()" id="share-img-btn" class="w-full py-2.5 px-3 rounded-xl bg-slate-900 dark:bg-slate-700 text-white font-bold text-xs shadow-md active:scale-98 transition-transform flex items-center justify-center gap-1.5">
+          <span>📲</span> Imatge vertical
+        </button>
+      </div>
+
+      <a href="https://whatsapp.com/channel/0029VbEJjj52ER6aLQplZp2Z" target="_blank" rel="noopener noreferrer" class="shrink-0 w-full py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 font-bold text-xs flex items-center justify-center gap-2 transition-colors shadow-sm">
+        <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2ZM12.05 20.16C10.57 20.16 9.12 19.76 7.85 19.01L7.55 18.83L4.43 19.65L5.26 16.61L5.06 16.29C4.24 14.98 3.8 13.47 3.8 11.91C3.8 7.37 7.5 3.67 12.05 3.67C14.25 3.67 16.32 4.53 17.87 6.09C19.42 7.65 20.28 9.72 20.28 11.92C20.28 16.46 16.58 20.16 12.05 20.16ZM16.56 14.39C16.31 14.26 15.09 13.66 14.86 13.58C14.64 13.49 14.47 13.45 14.31 13.7C14.14 13.95 13.66 14.52 13.52 14.69C13.37 14.85 13.22 14.88 12.97 14.75C12.72 14.63 11.92 14.36 10.97 13.52C10.23 12.86 9.73 12.05 9.58 11.8C9.44 11.55 9.57 11.41 9.69 11.29C9.8 11.18 9.94 11 10.06 10.86C10.19 10.72 10.23 10.62 10.31 10.45C10.39 10.28 10.35 10.14 10.29 10.01C10.23 9.89 9.73 8.66 9.53 8.16C9.33 7.67 9.12 7.74 8.97 7.73C8.83 7.72 8.66 7.72 8.5 7.72C8.33 7.72 8.06 7.78 7.83 8.03C7.6 8.28 6.96 8.88 6.96 10.1C6.96 11.32 7.85 12.49 7.97 12.66C8.1 12.83 9.72 15.33 12.2 16.4C12.79 16.65 13.25 16.81 13.61 16.92C14.2 17.11 14.74 17.08 15.17 17.02C15.64 16.95 16.63 16.42 16.83 15.85C17.04 15.27 17.04 14.79 16.98 14.69C16.92 14.59 16.76 14.52 16.56 14.39Z"/></svg>
+        Canal de WhatsApp
+      </a>
+      <div class="shrink-0 border-t border-slate-100 dark:border-slate-700/60 pt-2 text-center w-full">
+        <p class="text-[11px] text-slate-500 dark:text-slate-400">Dubtes o suggeriments? <a href="mailto:hola@matelogic.cat" class="text-brand-red font-bold hover:underline">hola@matelogic.cat</a></p>
+      </div>
+    </div>
+  </div>
+
+  <div id="printable-sheet" class="hidden bg-white w-full max-w-[210mm] p-6 rounded-3xl border border-slate-200">
+    <div class="flex items-center justify-between border-b-2 border-slate-800 pb-2 mb-2">
+      <div class="flex items-center gap-3">
+        <img src="./img/logo.png" alt="Matelògic" class="h-7 w-auto">
+        <div>
+          <span class="text-[9px] uppercase tracking-wider font-extrabold text-slate-400 block leading-tight">Fitxa de Càlcul Diari</span>
+          <span id="sheet-challenge-num" class="text-xs font-black text-slate-800">Repte #---</span>
+        </div>
+      </div>
+      <div class="flex flex-col text-right text-[11px] text-slate-500 font-bold">
+        <span>Data: <strong id="sheet-date" class="text-slate-800 font-mono">--/--/----</strong></span>
+        <span class="text-[9px] text-slate-400">www.matelogic.cat</span>
+      </div>
+    </div>
+    <div class="grid grid-cols-3 gap-3 mb-2.5 bg-slate-50 border border-slate-300 rounded-xl p-2 text-xs">
+      <div class="col-span-2 flex items-baseline gap-2">
+        <span class="text-slate-700 font-bold whitespace-nowrap text-[11px]">Nom i cognoms:</span>
+        <span class="border-b border-slate-400 grow h-4"></span>
+      </div>
+      <div class="flex items-baseline gap-2">
+        <span class="text-slate-700 font-bold whitespace-nowrap text-[11px]">Grup / Curs:</span>
+        <span class="border-b border-slate-400 grow h-4"></span>
+      </div>
+    </div>
+    <div class="flex flex-row items-center justify-around gap-4 mb-2.5 p-3 rounded-2xl bg-slate-50/70 border border-slate-200 relative overflow-hidden">
+      <div class="absolute inset-0 z-10 pointer-events-none flex items-center justify-center opacity-10">
+        <img src="./img/logo.png" alt="" class="w-72 -rotate-12 mix-blend-multiply">
+      </div>
+      <div class="flex flex-col items-center z-20">
+        <span class="text-[10px] font-black tracking-widest text-slate-400 uppercase mb-1">Nombre Objectiu</span>
+        <div class="w-22 h-13 bg-white border-2 border-slate-800 rounded-xl flex items-center justify-center shadow-xs px-2">
+          <span id="sheet-target" class="text-2xl font-black font-mono text-slate-900">--</span>
+        </div>
+        <span class="text-[8.5px] text-slate-500 font-semibold mt-1 text-center max-w-[110px]">Arriba a la meta combinant xifres</span>
+      </div>
+      <div class="z-20 flex flex-col items-center">
+        <div class="flex flex-col items-center gap-[2px]">
+          <div class="flex justify-center gap-[4px]">
+            <div class="w-13 h-[58px]">
+              <svg class="w-full h-full" viewBox="0 0 100 110">
+                <polygon points="50,0 100,25 100,75 50,100 0,75 0,25" fill="#48bfe3" stroke="#0284c7" stroke-width="2"/>
+                <text id="sheet-val-0" x="50" y="66" font-family="'JetBrains Mono', monospace" font-size="42" font-weight="900" fill="white" text-anchor="middle">-</text>
+              </svg>
+            </div>
+            <div class="w-13 h-[58px]">
+              <svg class="w-full h-full" viewBox="0 0 100 110">
+                <polygon points="50,0 100,25 100,75 50,100 0,75 0,25" fill="#48bfe3" stroke="#0284c7" stroke-width="2"/>
+                <text id="sheet-val-1" x="50" y="66" font-family="'JetBrains Mono', monospace" font-size="42" font-weight="900" fill="white" text-anchor="middle">-</text>
+              </svg>
+            </div>
+          </div>
+          <div class="flex justify-center gap-[4px] -mt-3.5">
+            <div class="w-13 h-[58px]">
+              <svg class="w-full h-full" viewBox="0 0 100 110">
+                <polygon points="50,0 100,25 100,75 50,100 0,75 0,25" fill="#48bfe3" stroke="#0284c7" stroke-width="2"/>
+                <text id="sheet-val-2" x="50" y="66" font-family="'JetBrains Mono', monospace" font-size="42" font-weight="900" fill="white" text-anchor="middle">-</text>
+              </svg>
+            </div>
+            <div class="w-13 h-[58px] scale-105 z-10">
+              <svg class="w-full h-full" viewBox="0 0 100 110">
+                <polygon points="50,0 100,25 100,75 50,100 0,75 0,25" fill="#e63946" stroke="#b91c1c" stroke-width="2"/>
+                <text id="sheet-val-center" x="50" y="66" font-family="'JetBrains Mono', monospace" font-size="42" font-weight="900" fill="white" text-anchor="middle">-</text>
+              </svg>
+            </div>
+            <div class="w-13 h-[58px]">
+              <svg class="w-full h-full" viewBox="0 0 100 110">
+                <polygon points="50,0 100,25 100,75 50,100 0,75 0,25" fill="#48bfe3" stroke="#0284c7" stroke-width="2"/>
+                <text id="sheet-val-3" x="50" y="66" font-family="'JetBrains Mono', monospace" font-size="42" font-weight="900" fill="white" text-anchor="middle">-</text>
+              </svg>
+            </div>
+          </div>
+          <div class="flex justify-center gap-[4px] -mt-3.5">
+            <div class="w-13 h-[58px]">
+              <svg class="w-full h-full" viewBox="0 0 100 110">
+                <polygon points="50,0 100,25 100,75 50,100 0,75 0,25" fill="#48bfe3" stroke="#0284c7" stroke-width="2"/>
+                <text id="sheet-val-4" x="50" y="66" font-family="'JetBrains Mono', monospace" font-size="42" font-weight="900" fill="white" text-anchor="middle">-</text>
+              </svg>
+            </div>
+            <div class="w-13 h-[58px]">
+              <svg class="w-full h-full" viewBox="0 0 100 110">
+                <polygon points="50,0 100,25 100,75 50,100 0,75 0,25" fill="#48bfe3" stroke="#0284c7" stroke-width="2"/>
+                <text id="sheet-val-5" x="50" y="66" font-family="'JetBrains Mono', monospace" font-size="42" font-weight="900" fill="white" text-anchor="middle">-</text>
+              </svg>
+            </div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1 mt-2">
+          <span class="text-[8px] font-extrabold uppercase text-slate-400 mr-0.5">Operadors:</span>
+          <span class="px-1.5 py-0.5 rounded border border-slate-300 bg-white font-mono font-bold text-[9.5px] text-slate-700">+</span>
+          <span class="px-1.5 py-0.5 rounded border border-slate-300 bg-white font-mono font-bold text-[9.5px] text-slate-700">−</span>
+          <span class="px-1.5 py-0.5 rounded border border-slate-300 bg-white font-mono font-bold text-[9.5px] text-slate-700">×</span>
+          <span class="px-1.5 py-0.5 rounded border border-slate-300 bg-white font-mono font-bold text-[9.5px] text-slate-700">÷</span>
+          <span class="px-1.5 py-0.5 rounded border border-slate-300 bg-white font-mono font-bold text-[9.5px] text-slate-700">(</span>
+          <span class="px-1.5 py-0.5 rounded border border-slate-300 bg-white font-mono font-bold text-[9.5px] text-slate-700">)</span>
+        </div>
+      </div>
+      <div class="z-20 text-[9px] text-slate-600 space-y-1 max-w-[160px] border-l border-slate-200 pl-3">
+        <p class="font-extrabold text-slate-800 uppercase tracking-wider text-[8px]">Instruccions:</p>
+        <p>🔴 El dígit central és <strong class="text-brand-red">obligatori</strong>.</p>
+        <p>⬡ Cada xifra màxim 1 cop per càlcul.</p>
+        <p>÷ Divisions exactes (sense decimals).</p>
+        <p>🌟 <strong>Tuti:</strong> Els 7 dígits alhora!</p>
+      </div>
+    </div>
+    <div class="grow flex flex-col justify-between">
+      <div class="flex justify-between items-center mb-1">
+        <h3 class="text-[10px] font-black uppercase tracking-wider text-slate-700">Espai per a les teves operacions (fins a 20):</h3>
+        <span class="text-[8px] text-slate-400 font-bold">Pinta l'estrella si fas un Tuti</span>
+      </div>
+      <div class="flex flex-col justify-between grow">
+        <div class="flex items-center gap-2 border-b border-dashed border-slate-300 py-1 font-mono"><span class="text-slate-400 font-bold w-6 text-[10px]">01.</span><span class="grow"></span><div class="flex items-center gap-1.5 text-slate-600 shrink-0 pr-2 select-none"><svg class="w-4 h-4 text-slate-600" viewBox="0 0 24 24" fill="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" stroke="currentColor" stroke-width="1.8"/></svg><span class="text-[9px] font-bold text-slate-500 tracking-wider">TUTI</span></div></div>
+        <div class="flex items-center gap-2 border-b border-dashed border-slate-300 py-1 font-mono"><span class="text-slate-400 font-bold w-6 text-[10px]">02.</span><span class="grow"></span><div class="flex items-center gap-1.5 text-slate-600 shrink-0 pr-2 select-none"><svg class="w-4 h-4 text-slate-600" viewBox="0 0 24 24" fill="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" stroke="currentColor" stroke-width="1.8"/></svg><span class="text-[9px] font-bold text-slate-500 tracking-wider">TUTI</span></div></div>
+        <div class="flex items-center gap-2 border-b border-dashed border-slate-300 py-1 font-mono"><span class="text-slate-400 font-bold w-6 text-[10px]">03.</span><span class="grow"></span><div class="flex items-center gap-1.5 text-slate-600 shrink-0 pr-2 select-none"><svg class="w-4 h-4 text-slate-600" viewBox="0 0 24 24" fill="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" stroke="currentColor" stroke-width="1.8"/></svg><span class="text-[9px] font-bold text-slate-500 tracking-wider">TUTI</span></div></div>
+        <div class="flex items-center gap-2 border-b border-dashed border-slate-300 py-1 font-mono"><span class="text-slate-400 font-bold w-6 text-[10px]">04.</span><span class="grow"></span><div class="flex items-center gap-1.5 text-slate-600 shrink-0 pr-2 select-none"><svg class="w-4 h-4 text-slate-600" viewBox="0 0 24 24" fill="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" stroke="currentColor" stroke-width="1.8"/></svg><span class="text-[9px] font-bold text-slate-500 tracking-wider">TUTI</span></div></div>
+        <div class="flex items-center gap-2 border-b border-dashed border-slate-300 py-1 font-mono"><span class="text-slate-400 font-bold w-6 text-[10px]">05.</span><span class="grow"></span><div class="flex items-center gap-1.5 text-slate-600 shrink-0 pr-2 select-none"><svg class="w-4 h-4 text-slate-600" viewBox="0 0 24 24" fill="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" stroke="currentColor" stroke-width="1.8"/></svg><span class="text-[9px] font-bold text-slate-500 tracking-wider">TUTI</span></div></div>
+        <div class="flex items-center gap-2 border-b border-dashed border-slate-300 py-1 font-mono"><span class="text-slate-400 font-bold w-6 text-[10px]">06.</span><span class="grow"></span><div class="flex items-center gap-1.5 text-slate-600 shrink-0 pr-2 select-none"><svg class="w-4 h-4 text-slate-600" viewBox="0 0 24 24" fill="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" stroke="currentColor" stroke-width="1.8"/></svg><span class="text-[9px] font-bold text-slate-500 tracking-wider">TUTI</span></div></div>
+        <div class="flex items-center gap-2 border-b border-dashed border-slate-300 py-1 font-mono"><span class="text-slate-400 font-bold w-6 text-[10px]">07.</span><span class="grow"></span><div class="flex items-center gap-1.5 text-slate-600 shrink-0 pr-2 select-none"><svg class="w-4 h-4 text-slate-600" viewBox="0 0 24 24" fill="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" stroke="currentColor" stroke-width="1.8"/></svg><span class="text-[9px] font-bold text-slate-500 tracking-wider">TUTI</span></div></div>
+        <div class="flex items-center gap-2 border-b border-dashed border-slate-300 py-1 font-mono"><span class="text-slate-400 font-bold w-6 text-[10px]">08.</span><span class="grow"></span><div class="flex items-center gap-1.5 text-slate-600 shrink-0 pr-2 select-none"><svg class="w-4 h-4 text-slate-600" viewBox="0 0 24 24" fill="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" stroke="currentColor" stroke-width="1.8"/></svg><span class="text-[9px] font-bold text-slate-500 tracking-wider">TUTI</span></div></div>
+        <div class="flex items-center gap-2 border-b border-dashed border-slate-300 py-1 font-mono"><span class="text-slate-400 font-bold w-6 text-[10px]">09.</span><span class="grow"></span><div class="flex items-center gap-1.5 text-slate-600 shrink-0 pr-2 select-none"><svg class="w-4 h-4 text-slate-600" viewBox="0 0 24 24" fill="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" stroke="currentColor" stroke-width="1.8"/></svg><span class="text-[9px] font-bold text-slate-500 tracking-wider">TUTI</span></div></div>
+        <div class="flex items-center gap-2 border-b border-dashed border-slate-300 py-1 font-mono"><span class="text-slate-400 font-bold w-6 text-[10px]">10.</span><span class="grow"></span><div class="flex items-center gap-1.5 text-slate-600 shrink-0 pr-2 select-none"><svg class="w-4 h-4 text-slate-600" viewBox="0 0 24 24" fill="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" stroke="currentColor" stroke-width="1.8"/></svg><span class="text-[9px] font-bold text-slate-500 tracking-wider">TUTI</span></div></div>
+        <div class="flex items-center gap-2 border-b border-dashed border-slate-300 py-1 font-mono"><span class="text-slate-400 font-bold w-6 text-[10px]">11.</span><span class="grow"></span><div class="flex items-center gap-1.5 text-slate-600 shrink-0 pr-2 select-none"><svg class="w-4 h-4 text-slate-600" viewBox="0 0 24 24" fill="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" stroke="currentColor" stroke-width="1.8"/></svg><span class="text-[9px] font-bold text-slate-500 tracking-wider">TUTI</span></div></div>
+        <div class="flex items-center gap-2 border-b border-dashed border-slate-300 py-1 font-mono"><span class="text-slate-400 font-bold w-6 text-[10px]">12.</span><span class="grow"></span><div class="flex items-center gap-1.5 text-slate-600 shrink-0 pr-2 select-none"><svg class="w-4 h-4 text-slate-600" viewBox="0 0 24 24" fill="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" stroke="currentColor" stroke-width="1.8"/></svg><span class="text-[9px] font-bold text-slate-500 tracking-wider">TUTI</span></div></div>
+        <div class="flex items-center gap-2 border-b border-dashed border-slate-300 py-1 font-mono"><span class="text-slate-400 font-bold w-6 text-[10px]">13.</span><span class="grow"></span><div class="flex items-center gap-1.5 text-slate-600 shrink-0 pr-2 select-none"><svg class="w-4 h-4 text-slate-600" viewBox="0 0 24 24" fill="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" stroke="currentColor" stroke-width="1.8"/></svg><span class="text-[9px] font-bold text-slate-500 tracking-wider">TUTI</span></div></div>
+        <div class="flex items-center gap-2 border-b border-dashed border-slate-300 py-1 font-mono"><span class="text-slate-400 font-bold w-6 text-[10px]">14.</span><span class="grow"></span><div class="flex items-center gap-1.5 text-slate-600 shrink-0 pr-2 select-none"><svg class="w-4 h-4 text-slate-600" viewBox="0 0 24 24" fill="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" stroke="currentColor" stroke-width="1.8"/></svg><span class="text-[9px] font-bold text-slate-500 tracking-wider">TUTI</span></div></div>
+        <div class="flex items-center gap-2 border-b border-dashed border-slate-300 py-1 font-mono"><span class="text-slate-400 font-bold w-6 text-[10px]">15.</span><span class="grow"></span><div class="flex items-center gap-1.5 text-slate-600 shrink-0 pr-2 select-none"><svg class="w-4 h-4 text-slate-600" viewBox="0 0 24 24" fill="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" stroke="currentColor" stroke-width="1.8"/></svg><span class="text-[9px] font-bold text-slate-500 tracking-wider">TUTI</span></div></div>
+        <div class="flex items-center gap-2 border-b border-dashed border-slate-300 py-1 font-mono"><span class="text-slate-400 font-bold w-6 text-[10px]">16.</span><span class="grow"></span><div class="flex items-center gap-1.5 text-slate-600 shrink-0 pr-2 select-none"><svg class="w-4 h-4 text-slate-600" viewBox="0 0 24 24" fill="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" stroke="currentColor" stroke-width="1.8"/></svg><span class="text-[9px] font-bold text-slate-500 tracking-wider">TUTI</span></div></div>
+        <div class="flex items-center gap-2 border-b border-dashed border-slate-300 py-1 font-mono"><span class="text-slate-400 font-bold w-6 text-[10px]">17.</span><span class="grow"></span><div class="flex items-center gap-1.5 text-slate-600 shrink-0 pr-2 select-none"><svg class="w-4 h-4 text-slate-600" viewBox="0 0 24 24" fill="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" stroke="currentColor" stroke-width="1.8"/></svg><span class="text-[9px] font-bold text-slate-500 tracking-wider">TUTI</span></div></div>
+        <div class="flex items-center gap-2 border-b border-dashed border-slate-300 py-1 font-mono"><span class="text-slate-400 font-bold w-6 text-[10px]">18.</span><span class="grow"></span><div class="flex items-center gap-1.5 text-slate-600 shrink-0 pr-2 select-none"><svg class="w-4 h-4 text-slate-600" viewBox="0 0 24 24" fill="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" stroke="currentColor" stroke-width="1.8"/></svg><span class="text-[9px] font-bold text-slate-500 tracking-wider">TUTI</span></div></div>
+        <div class="flex items-center gap-2 border-b border-dashed border-slate-300 py-1 font-mono"><span class="text-slate-400 font-bold w-6 text-[10px]">19.</span><span class="grow"></span><div class="flex items-center gap-1.5 text-slate-600 shrink-0 pr-2 select-none"><svg class="w-4 h-4 text-slate-600" viewBox="0 0 24 24" fill="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" stroke="currentColor" stroke-width="1.8"/></svg><span class="text-[9px] font-bold text-slate-500 tracking-wider">TUTI</span></div></div>
+        <div class="flex items-center gap-2 border-b border-dashed border-slate-300 py-1 font-mono"><span class="text-slate-400 font-bold w-6 text-[10px]">20.</span><span class="grow"></span><div class="flex items-center gap-1.5 text-slate-600 shrink-0 pr-2 select-none"><svg class="w-4 h-4 text-slate-600" viewBox="0 0 24 24" fill="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" stroke="currentColor" stroke-width="1.8"/></svg><span class="text-[9px] font-bold text-slate-500 tracking-wider">TUTI</span></div></div>
+      </div>
+    </div>
+    <div class="mt-2 pt-1 border-t border-slate-200 flex justify-between items-center text-[8px] text-slate-400">
+      <span>Matelògic · El repte matemàtic diari en català</span>
+      <span>www.matelogic.cat</span>
+    </div>
+  </div>
+
+  <script src="./js/joc.js"></script>
+  <script src="./js/duel-local.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch((err) => {});
       });
     }
-  }
-}
-
-function clickTutiBadge() {
-  const tutisCount = gameState.solutions.filter(s => s.esTuti === true).length;
-  if (tutisCount === 0) showToast("🌟 Troba una fórmula que empri els 7 dígits alhora!", "warning");
-  else if (tutisCount === 1) showToast("🌟 Portes 1 Tuti descobert! Impressionant!", "success");
-  else showToast(`🌟 Portes ${tutisCount} Tutis descoberts! Impressionant!`, "success");
-}
-
-function renderYesterday(data) {
-  document.getElementById('yesterday-target').innerText = data.target || '--';
-  document.getElementById('yesterday-center').innerText = data.center || '--';
-  const list = document.getElementById('yesterday-list-container');
-  list.innerHTML = '';
-  
-  const solucions = data.solucions || [];
-  const tutisSet = new Set(data.tutis || []);
-
-  if (solucions.length === 0) {
-    list.innerHTML = '<p class="text-center text-slate-500 dark:text-slate-400 py-4">No hi ha solucions registrades per ahir.</p>';
-  } else {
-    solucions.forEach((expr, idx) => {
-      const esTuti = tutisSet.has(expr);
-      const item = document.createElement('div');
-      item.className = esTuti ? "p-2 bg-amber-50/90 dark:bg-amber-950/35 rounded-lg border border-amber-300 dark:border-amber-800/70 flex justify-between items-center" : "p-2 bg-slate-50 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 flex justify-between items-center";
-      item.innerHTML = `<span><span class="text-slate-400 text-[10px] mr-1">#${idx + 1}</span> ${expr} ${esTuti ? '🌟' : ''}</span> <strong>= ${data.target}</strong>`;
-      list.appendChild(item);
+    window.addEventListener('DOMContentLoaded', () => {
+      initUI();
+      if (typeof initDuelLocal === 'function') initDuelLocal();
     });
-  }
-  openModal('yesterday-modal');
-}
-
-async function openYesterdayModal() {
-  try {
-    const res = await fetch(`${API_URL}api/ahir?t=${Date.now()}`, { cache: 'no-store' });
-    renderYesterday(await res.json());
-  } catch (err) {
-    showToast("Error carregant les solucions d'ahir", "error");
-  }
-}
-
-function updateCountdown() {
-  const now = new Date();
-  const tomorrow = new Date(now);
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  tomorrow.setHours(0, 0, 0, 0);
-  const diff = tomorrow - now;
-  
-  if (diff <= 0) {
-    const el = document.getElementById('countdown-timer');
-    if (el) el.innerText = "00:00:00";
-    closeModal('share-modal');
-    initUI();
-    showToast("Nou repte del Matelògic disponible!", "success");
-    return;
-  }
-  
-  const h = String(Math.floor(diff / 3600000)).padStart(2, '0');
-  const m = String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0');
-  const s = String(Math.floor((diff % 60000) / 1000)).padStart(2, '0');
-  const el = document.getElementById('countdown-timer');
-  if (el) el.innerText = `${h}:${m}:${s}`;
-}
-
-function openModal(id) {
-  document.body.classList.add('overflow-hidden');
-  if (id === 'share-modal') {
-    preloadShareAssets();
-    const trobades = gameState.solutions.length;
-    const total = DAILY_GAME ? DAILY_GAME.total : 22;
-    const pctReal = total ? Math.round((trobades / total) * 100) : 0;
-    const pctBarra = Math.min(pctReal, 100);
-    const isEuler = trobades > total;
-    const tutisCount = gameState.solutions.filter(s => s.esTuti === true).length;
-
-    document.getElementById('share-modal-num').innerText = `#${DAILY_GAME ? DAILY_GAME.num : '001'}`;
-    document.getElementById('share-modal-target').innerText = DAILY_GAME ? DAILY_GAME.target : 0;
-    document.getElementById('share-modal-count').innerText = trobades;
-    document.getElementById('share-modal-total').innerText = total;
-    document.getElementById('share-modal-score').innerText = gameState.score;
-    document.getElementById('share-modal-date').innerText = DAILY_GAME ? DAILY_GAME.data : '--/--/----';
-
-    const shareRankEl = document.getElementById('share-modal-rank');
-    shareRankEl.innerText = document.getElementById('rank-label').innerText;
-    shareRankEl.className = isEuler
-      ? "font-extrabold text-base text-amber-500 dark:text-amber-400"
-      : "font-extrabold text-base text-brand-red dark:text-rose-400";
-
-    const tutisText = document.getElementById('share-modal-tutis');
-    if (tutisText) {
-      if (tutisCount > 0) {
-        tutisText.innerText = `🌟 x${tutisCount}`;
-        tutisText.className = "font-mono font-black text-sm text-amber-600 dark:text-amber-300";
-      } else {
-        tutisText.innerText = "☆ 0";
-        tutisText.className = "font-mono font-bold text-sm text-slate-400";
-      }
-    }
-
-    const shareCardBar = document.getElementById('share-card-bar');
-    if (shareCardBar) {
-      shareCardBar.style.width = `${pctBarra}%`;
-      shareCardBar.className = isEuler
-        ? "h-full bg-gradient-to-r from-amber-400 to-yellow-300 rounded-full transition-all duration-300"
-        : "h-full bg-gradient-to-r from-brand-red to-rose-400 rounded-full transition-all duration-300";
-    }
-    
-    updateCountdown();
-    if (countdownInterval) clearInterval(countdownInterval);
-    countdownInterval = setInterval(updateCountdown, 1000);
-  }
-  
-  if (id === 'info-modal' && DAILY_GAME) {
-    const infoTarget = document.getElementById('info-target-val');
-    if (infoTarget) infoTarget.innerText = DAILY_GAME.target;
-    const infoCenter = document.getElementById('info-center-val');
-    if (infoCenter) infoCenter.innerText = DAILY_GAME.center;
-  }
-  
-  document.getElementById(id).classList.remove('hidden');
-}
-
-function closeModal(id) {
-  if (!window.duelState || !window.duelState.active) {
-    document.body.classList.remove('overflow-hidden');
-  }
-  if (id === 'share-modal' && countdownInterval) {
-    clearInterval(countdownInterval);
-    countdownInterval = null;
-  }
-  document.getElementById(id).classList.add('hidden');
-}
-
-function drawRoundedRectCanvas(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + w - r, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-  ctx.lineTo(x + w, y + h - r);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  ctx.lineTo(x + r, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
-}
-
-function drawHexagonCanvas(ctx, cx, cy, r, fillStyle, shadowColor) {
-  ctx.save();
-  if (shadowColor) {
-    ctx.shadowColor = shadowColor;
-    ctx.shadowBlur = 22;
-    ctx.shadowOffsetY = 9;
-  }
-  ctx.beginPath();
-  for (let i = 0; i < 6; i++) {
-    const ang = (Math.PI / 3) * i - Math.PI / 2;
-    const px = cx + r * Math.cos(ang);
-    const py = cy + r * Math.sin(ang);
-    if (i === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
-  }
-  ctx.closePath();
-  ctx.fillStyle = fillStyle;
-  ctx.fill();
-  ctx.restore();
-}
-
-function buildVerticalStoryCanvasSync() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1080;
-  canvas.height = 1920;
-  const ctx = canvas.getContext('2d');
-
-  const isDark = document.documentElement.classList.contains('dark');
-  const logoImg = isDark ? (CACHED_LOGO_DARK || CACHED_LOGO_LIGHT) : CACHED_LOGO_LIGHT;
-
-  const trobades = gameState.solutions.length;
-  const objectiu = (DAILY_GAME && DAILY_GAME.total) ? DAILY_GAME.total : 22;
-  const pctReal = objectiu ? Math.round((trobades / objectiu) * 100) : 0;
-  const pctBarra = Math.min(pctReal, 100);
-  const isEuler = trobades > objectiu;
-  const tutisCount = gameState.solutions.filter(s => s.esTuti === true).length;
-  const rankName = document.getElementById('rank-label').innerText;
-  const repteNum = DAILY_GAME ? DAILY_GAME.num : '000';
-  const repteDate = DAILY_GAME ? DAILY_GAME.data : '';
-  const repteTarget = DAILY_GAME ? String(DAILY_GAME.target) : '--';
-  const centerDigit = DAILY_GAME ? String(DAILY_GAME.center) : '-';
-  const outerDigits = (DAILY_GAME && Array.isArray(DAILY_GAME.outer) && DAILY_GAME.outer.length === 6)
-    ? DAILY_GAME.outer.map(String)
-    : ['-', '-', '-', '-', '-', '-'];
-
-  const palette = isDark ? {
-    outerBg: '#0b1120',
-    cardBg: '#1e293b',
-    cardBorder: isEuler ? '#fbbf24' : '#334155',
-    cardShadow: 'rgba(0, 0, 0, 0.55)',
-    pillBg: '#0f172a',
-    pillBorder: '#334155',
-    pillText: '#f1f5f9',
-    titleText: '#ffffff',
-    subText: '#94a3b8',
-    divider: '#334155',
-    boardBg: '#0f172a',
-    boardBorder: '#1e293b',
-    metricBg: '#0f172a',
-    metricBorder: '#334155',
-    metricValPrimary: '#ffffff',
-    metricValAccent: '#fb7185',
-    rankBg: isEuler ? 'rgba(245, 158, 11, 0.14)' : 'rgba(230, 57, 70, 0.14)',
-    rankBorder: isEuler ? 'rgba(251, 191, 36, 0.45)' : 'rgba(251, 113, 133, 0.35)',
-    rankText: isEuler ? '#fbbf24' : '#fb7185',
-    tutiBg: tutisCount > 0 ? 'rgba(245, 158, 11, 0.18)' : '#0f172a',
-    tutiBorder: tutisCount > 0 ? '#f59e0b' : '#334155',
-    tutiLabel: tutisCount > 0 ? '#fde68a' : '#94a3b8',
-    tutiVal: tutisCount > 0 ? '#fbbf24' : '#64748b',
-    barTrack: '#334155',
-    hexOuterShadow: 'rgba(0, 0, 0, 0.38)',
-    ctaUrlBg: 'rgba(15, 23, 42, 0.32)'
-  } : {
-    outerBg: '#f1f5f9',
-    cardBg: '#ffffff',
-    cardBorder: isEuler ? '#fbbf24' : '#e2e8f0',
-    cardShadow: 'rgba(15, 23, 42, 0.08)',
-    pillBg: '#f8fafc',
-    pillBorder: '#cbd5e1',
-    pillText: '#0f172a',
-    titleText: '#0f172a',
-    subText: '#64748b',
-    divider: '#e2e8f0',
-    boardBg: '#f8fafc',
-    boardBorder: '#eef2f6',
-    metricBg: '#f8fafc',
-    metricBorder: '#e2e8f0',
-    metricValPrimary: '#0f172a',
-    metricValAccent: '#e63946',
-    rankBg: isEuler ? '#fffbeb' : '#fff1f2',
-    rankBorder: isEuler ? '#fde68a' : '#fecdd3',
-    rankText: isEuler ? '#d97706' : '#e63946',
-    tutiBg: tutisCount > 0 ? '#fef3c7' : '#f8fafc',
-    tutiBorder: tutisCount > 0 ? '#f59e0b' : '#e2e8f0',
-    tutiLabel: tutisCount > 0 ? '#b45309' : '#64748b',
-    tutiVal: tutisCount > 0 ? '#b45309' : '#94a3b8',
-    barTrack: '#e2e8f0',
-    hexOuterShadow: 'rgba(15, 23, 42, 0.14)',
-    ctaUrlBg: 'rgba(255, 255, 255, 0.18)'
-  };
-
-  ctx.fillStyle = palette.outerBg;
-  ctx.fillRect(0, 0, 1080, 1920);
-
-  ctx.save();
-  drawRoundedRectCanvas(ctx, 56, 68, 968, 1784, 64);
-  ctx.shadowColor = palette.cardShadow;
-  ctx.shadowBlur = 44;
-  ctx.shadowOffsetY = 18;
-  ctx.fillStyle = palette.cardBg;
-  ctx.fill();
-  ctx.restore();
-
-  drawRoundedRectCanvas(ctx, 56, 68, 968, 1784, 64);
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = palette.cardBorder;
-  ctx.stroke();
-
-  if (logoImg && logoImg.complete && logoImg.naturalWidth > 0) {
-    const targetH = 98;
-    const targetW = Math.round((logoImg.naturalWidth / logoImg.naturalHeight) * targetH);
-    ctx.drawImage(logoImg, 118, 126, targetW, targetH);
-  } else {
-    drawHexagonCanvas(ctx, 162, 175, 40, '#e63946', 'rgba(230, 57, 70, 0.25)');
-    ctx.fillStyle = palette.titleText;
-    ctx.font = '900 48px "Plus Jakarta Sans", sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText('MATELÒGIC', 224, 192);
-  }
-
-  drawRoundedRectCanvas(ctx, 738, 134, 226, 82, 24);
-  ctx.fillStyle = palette.pillBg;
-  ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = palette.pillBorder;
-  ctx.stroke();
-
-  ctx.fillStyle = palette.pillText;
-  ctx.font = '800 34px "JetBrains Mono", monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText(`#${repteNum}`, 851, 187);
-
-  ctx.fillStyle = palette.subText;
-  ctx.font = '700 26px "Plus Jakarta Sans", sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillText(`REPTE DIARI  ·  ${repteDate}`, 122, 274);
-
-  drawRoundedRectCanvas(ctx, 116, 322, 848, 434, 44);
-  ctx.fillStyle = palette.boardBg;
-  ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = palette.boardBorder;
-  ctx.stroke();
-
-  const hexR = 78;
-  const dx = 152;
-  const dy = 132;
-  const cxBase = 540;
-  const cyBase = 539;
-
-  const boardHexes = [
-    { x: cxBase - dx / 2, y: cyBase - dy, val: outerDigits[0], isCenter: false },
-    { x: cxBase + dx / 2, y: cyBase - dy, val: outerDigits[1], isCenter: false },
-    { x: cxBase - dx, y: cyBase, val: outerDigits[2], isCenter: false },
-    { x: cxBase, y: cyBase, val: centerDigit, isCenter: true },
-    { x: cxBase + dx, y: cyBase, val: outerDigits[3], isCenter: false },
-    { x: cxBase - dx / 2, y: cyBase + dy, val: outerDigits[4], isCenter: false },
-    { x: cxBase + dx / 2, y: cyBase + dy, val: outerDigits[5], isCenter: false }
-  ];
-
-  boardHexes.forEach((h) => {
-    const fill = h.isCenter ? '#e63946' : '#38b2d6';
-    const shadow = h.isCenter ? 'rgba(230, 57, 70, 0.36)' : palette.hexOuterShadow;
-    drawHexagonCanvas(ctx, h.x, h.y, hexR, fill, shadow);
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 62px "JetBrains Mono", monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText(h.val, h.x, h.y + 21);
-  });
-
-  drawRoundedRectCanvas(ctx, 116, 792, 848, 224, 38);
-  ctx.fillStyle = palette.metricBg;
-  ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = palette.metricBorder;
-  ctx.stroke();
-
-  const cols = [
-    { label: 'OBJECTIU', val: repteTarget, color: palette.metricValPrimary, cx: 258 },
-    { label: 'SOLUCIONS', val: `${trobades}/${objectiu}+`, color: palette.metricValAccent, cx: 540 },
-    { label: 'PUNTS', val: String(gameState.score), color: palette.metricValPrimary, cx: 822 }
-  ];
-
-  cols.forEach((c, idx) => {
-    ctx.fillStyle = palette.subText;
-    ctx.font = '800 23px "Plus Jakarta Sans", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(c.label, c.cx, 858);
-
-    ctx.fillStyle = c.color;
-    ctx.font = '800 64px "JetBrains Mono", monospace';
-    ctx.fillText(c.val, c.cx, 954);
-
-    if (idx < 2) {
-      const divX = idx === 0 ? 399 : 681;
-      ctx.strokeStyle = palette.divider;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(divX, 826);
-      ctx.lineTo(divX, 982);
-      ctx.stroke();
-    }
-  });
-
-  drawRoundedRectCanvas(ctx, 116, 1048, 848, 178, 36);
-  ctx.fillStyle = palette.rankBg;
-  ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = palette.rankBorder;
-  ctx.stroke();
-
-  ctx.textAlign = 'left';
-  ctx.fillStyle = palette.subText;
-  ctx.font = '800 23px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('RANG ASSOLIT', 156, 1104);
-
-  ctx.fillStyle = palette.rankText;
-  ctx.font = '900 58px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(rankName, 156, 1178);
-
-  drawRoundedRectCanvas(ctx, 116, 1258, 848, 134, 34);
-  ctx.fillStyle = palette.tutiBg;
-  ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = palette.tutiBorder;
-  ctx.stroke();
-
-  ctx.textAlign = 'left';
-  ctx.fillStyle = palette.tutiLabel;
-  ctx.font = '800 29px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(tutisCount > 0 ? '🌟 TUTIS DESCOBERTS' : '☆ REPTE TUTI (7 XIFRES)', 156, 1335);
-
-  ctx.textAlign = 'right';
-  ctx.fillStyle = palette.tutiVal;
-  ctx.font = '800 36px "JetBrains Mono", monospace';
-  ctx.fillText(tutisCount > 0 ? `x${tutisCount}` : '0', 924, 1337);
-
-  drawRoundedRectCanvas(ctx, 116, 1432, 848, 32, 16);
-  ctx.fillStyle = palette.barTrack;
-  ctx.fill();
-
-  if (pctBarra > 0) {
-    const fillW = Math.max(32, Math.round((848 * pctBarra) / 100));
-    drawRoundedRectCanvas(ctx, 116, 1432, fillW, 32, 16);
-    const barGrad = ctx.createLinearGradient(116, 1432, 116 + fillW, 1432);
-    if (isEuler) {
-      barGrad.addColorStop(0, '#f59e0b');
-      barGrad.addColorStop(1, '#fbbf24');
-    } else {
-      barGrad.addColorStop(0, '#e63946');
-      barGrad.addColorStop(1, '#fb7185');
-    }
-    ctx.fillStyle = barGrad;
-    ctx.fill();
-  }
-
-  ctx.textAlign = 'right';
-  ctx.fillStyle = palette.subText;
-  ctx.font = '700 25px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(`${pctReal}% de la meta diària`, 960, 1504);
-
-  drawRoundedRectCanvas(ctx, 116, 1546, 848, 244, 44);
-  const ctaGrad = ctx.createLinearGradient(116, 1546, 964, 1790);
-  ctaGrad.addColorStop(0, '#e63946');
-  ctaGrad.addColorStop(1, '#d62839');
-  ctx.fillStyle = ctaGrad;
-  ctx.fill();
-
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '900 42px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText("T'atreveixes a superar-me?", 540, 1630);
-
-  drawRoundedRectCanvas(ctx, 230, 1666, 620, 74, 37);
-  ctx.fillStyle = palette.ctaUrlBg;
-  ctx.fill();
-
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '800 30px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('Juga gratis a www.matelogic.cat', 540, 1714);
-
-  return canvas;
-}
-
-function shareVisualCard() {
-  const btn = document.getElementById('share-img-btn');
-  const originalHtml = btn ? btn.innerHTML : '';
-
-  try {
-    if (btn) {
-      btn.disabled = true;
-      btn.innerHTML = '<span>⏳</span> Generant...';
-    }
-
-    const canvas = buildVerticalStoryCanvasSync();
-    const repteNum = DAILY_GAME ? DAILY_GAME.num : '000';
-    const fileName = `matelogic-${repteNum}.png`;
-
-    canvas.toBlob((blob) => {
-      if (btn) {
-        btn.disabled = false;
-        btn.innerHTML = originalHtml;
-      }
-
-      if (!blob) {
-        showToast("No s'ha pogut generar la imatge", "error");
-        return;
-      }
-
-      const file = new File([blob], fileName, { type: 'image/png' });
-
-      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-        navigator.share({
-          files: [file],
-          title: `Matelògic #${repteNum}`,
-          text: `Matelògic #${repteNum} 👉 https://www.matelogic.cat`
-        }).catch((err) => {
-          if (err && err.name !== 'AbortError') {
-            triggerDirectDownload(blob, fileName);
-          }
-        });
-      } else {
-        triggerDirectDownload(blob, fileName);
-      }
-    }, 'image/png');
-  } catch (e) {
-    if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = originalHtml;
-    }
-    showToast("No s'ha pogut generar la imatge", "error");
-  }
-}
-
-function triggerDirectDownload(blob, fileName) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 2500);
-  showToast("Imatge vertical desada!", "success");
-}
-
-async function copyShareText() {
-  const trobades = gameState.solutions.length;
-  const objectiu = (DAILY_GAME && DAILY_GAME.total) ? DAILY_GAME.total : 22;
-  const pctReal = objectiu ? Math.round((trobades / objectiu) * 100) : 0;
-  const plens = Math.min(5, Math.floor(pctReal / 20));
-  const buits = Math.max(0, 5 - plens);
-  const tutisCount = gameState.solutions.filter(s => s.esTuti === true).length;
-  
-  let liniaTuti = '';
-  if (tutisCount > 1) liniaTuti = `\n🌟 ${tutisCount} TUTIS DESCOBERTS!`;
-  else if (tutisCount === 1) liniaTuti = '\n🌟 TUTI DESCOBERT!';
-
-  const shareText = `Matelògic #${DAILY_GAME ? DAILY_GAME.num : '001'} ⬡\n` +
-                    `🎯 Objectiu: ${DAILY_GAME ? DAILY_GAME.target : '--'}\n` +
-                    `🎖 Rang: ${document.getElementById('rank-label').innerText}\n` +
-                    `📊 Progrés: ${'🟥'.repeat(plens) + '⬜'.repeat(buits)} ${pctReal}%\n` +
-                    `✨ Solucions: ${trobades} (${objectiu}+)${liniaTuti}\n\n` +
-                    `T'atreveixes a superar-me? 🤔\n👉 https://www.matelogic.cat`;
-
-  if (navigator.share) {
-    try {
-      await navigator.share({ title: `Matelògic #${DAILY_GAME ? DAILY_GAME.num : '001'}`, text: shareText });
-      return;
-    } catch (e) {}
-  }
-  try {
-    await navigator.clipboard.writeText(shareText);
-    showToast("Resultat copiat al porta-retalls!", "success");
-  } catch (e) {
-    showToast("No s'ha pogut copiar", "error");
-  }
-}
-
-function showToast(msg, tipus) {
-  const cont = document.getElementById('toast-container');
-  const t = document.createElement('div');
-  t.className = `px-4 py-2 rounded-full text-xs font-bold text-white shadow-lg ${tipus === 'error' ? 'bg-red-600' : tipus === 'warning' ? 'bg-amber-500' : 'bg-emerald-600'}`;
-  t.innerText = msg;
-  cont.appendChild(t);
-  setTimeout(() => t.remove(), 2500);
-}
+  </script>
+</body>
+</html>
