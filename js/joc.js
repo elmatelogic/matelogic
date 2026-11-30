@@ -1057,7 +1057,13 @@ function drawRoundedRectCanvas(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function drawHexagonCanvas(ctx, cx, cy, r, fillStyle, strokeStyle) {
+function drawHexagonCanvas(ctx, cx, cy, r, fillStyle, shadowColor) {
+  ctx.save();
+  if (shadowColor) {
+    ctx.shadowColor = shadowColor;
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 8;
+  }
   ctx.beginPath();
   for (let i = 0; i < 6; i++) {
     const ang = (Math.PI / 3) * i - Math.PI / 2;
@@ -1069,18 +1075,26 @@ function drawHexagonCanvas(ctx, cx, cy, r, fillStyle, strokeStyle) {
   ctx.closePath();
   ctx.fillStyle = fillStyle;
   ctx.fill();
-  if (strokeStyle) {
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = strokeStyle;
-    ctx.stroke();
-  }
+  ctx.restore();
 }
 
-function buildVerticalStoryCanvas() {
+function loadBrandLogoImage() {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = './img/logo.png';
+  });
+}
+
+async function buildVerticalStoryCanvas() {
   const canvas = document.createElement('canvas');
   canvas.width = 1080;
   canvas.height = 1920;
   const ctx = canvas.getContext('2d');
+
+  const logoImg = await loadBrandLogoImage();
 
   const trobades = gameState.solutions.length;
   const objectiu = (DAILY_GAME && DAILY_GAME.total) ? DAILY_GAME.total : 22;
@@ -1092,150 +1106,169 @@ function buildVerticalStoryCanvas() {
   const repteNum = DAILY_GAME ? DAILY_GAME.num : '000';
   const repteDate = DAILY_GAME ? DAILY_GAME.data : '';
   const repteTarget = DAILY_GAME ? String(DAILY_GAME.target) : '--';
+  const centerDigit = DAILY_GAME ? String(DAILY_GAME.center) : '-';
+  const outerDigits = (DAILY_GAME && Array.isArray(DAILY_GAME.outer) && DAILY_GAME.outer.length === 6)
+    ? DAILY_GAME.outer.map(String)
+    : ['-', '-', '-', '-', '-', '-'];
 
-  const bgGrad = ctx.createLinearGradient(0, 0, 1080, 1920);
-  bgGrad.addColorStop(0, '#0f172a');
-  bgGrad.addColorStop(0.5, '#1e293b');
-  bgGrad.addColorStop(1, '#090d16');
-  ctx.fillStyle = bgGrad;
+  ctx.fillStyle = '#f8fafc';
   ctx.fillRect(0, 0, 1080, 1920);
 
-  drawRoundedRectCanvas(ctx, 56, 76, 968, 1768, 64);
-  ctx.fillStyle = 'rgba(30, 41, 59, 0.78)';
+  ctx.save();
+  drawRoundedRectCanvas(ctx, 56, 72, 968, 1776, 64);
+  ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+  ctx.shadowBlur = 40;
+  ctx.shadowOffsetY = 16;
+  ctx.fillStyle = '#ffffff';
   ctx.fill();
-  ctx.lineWidth = 5;
-  ctx.strokeStyle = isEuler ? 'rgba(251, 191, 36, 0.65)' : 'rgba(148, 163, 184, 0.28)';
+  ctx.restore();
+
+  drawRoundedRectCanvas(ctx, 56, 72, 968, 1776, 64);
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = isEuler ? '#fbbf24' : '#e2e8f0';
   ctx.stroke();
 
-  drawHexagonCanvas(ctx, 162, 196, 44, '#e63946', '#fca5a5');
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '800 34px "JetBrains Mono", monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText('⬡', 162, 208);
+  if (logoImg && logoImg.naturalWidth > 0) {
+    const targetH = 104;
+    const targetW = Math.round((logoImg.naturalWidth / logoImg.naturalHeight) * targetH);
+    ctx.drawImage(logoImg, 118, 134, targetW, targetH);
+  } else {
+    drawHexagonCanvas(ctx, 162, 186, 42, '#e63946', 'rgba(230, 57, 70, 0.25)');
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '900 50px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('MATELÒGIC', 226, 204);
+  }
 
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '900 54px "Plus Jakarta Sans", sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillText('MATELÒGIC', 228, 214);
-
-  drawRoundedRectCanvas(ctx, 740, 152, 224, 84, 26);
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+  drawRoundedRectCanvas(ctx, 738, 144, 226, 84, 26);
+  ctx.fillStyle = '#f1f5f9';
   ctx.fill();
   ctx.lineWidth = 3;
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+  ctx.strokeStyle = '#cbd5e1';
   ctx.stroke();
 
-  ctx.fillStyle = '#e2e8f0';
+  ctx.fillStyle = '#0f172a';
   ctx.font = '800 36px "JetBrains Mono", monospace';
   ctx.textAlign = 'center';
-  ctx.fillText(`#${repteNum}`, 852, 207);
+  ctx.fillText(`#${repteNum}`, 851, 199);
 
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = '700 28px "JetBrains Mono", monospace';
+  ctx.fillStyle = '#64748b';
+  ctx.font = '700 28px "Plus Jakarta Sans", sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText(`REPTE DIARI · ${repteDate}`, 120, 294);
+  ctx.fillText(`REPTE DIARI  ·  ${repteDate}`, 122, 294);
 
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.moveTo(116, 336);
   ctx.lineTo(964, 336);
   ctx.stroke();
 
-  const miniHexPositions = [
-    { x: 486, y: 420, color: '#48bfe3' },
-    { x: 594, y: 420, color: '#48bfe3' },
-    { x: 432, y: 512, color: '#48bfe3' },
-    { x: 540, y: 512, color: '#e63946' },
-    { x: 648, y: 512, color: '#48bfe3' },
-    { x: 486, y: 604, color: '#48bfe3' },
-    { x: 594, y: 604, color: '#48bfe3' }
-  ];
-  miniHexPositions.forEach((h) => {
-    drawHexagonCanvas(ctx, h.x, h.y, 52, h.color, 'rgba(255,255,255,0.25)');
-  });
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '800 40px "JetBrains Mono", monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText('?', 540, 526);
+  const hexR = 76;
+  const dx = 144;
+  const dy = 126;
+  const cxBase = 540;
+  const cyBase = 532;
 
-  drawRoundedRectCanvas(ctx, 116, 704, 848, 250, 40);
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+  const boardHexes = [
+    { x: cxBase - dx / 2, y: cyBase - dy, val: outerDigits[0], isCenter: false },
+    { x: cxBase + dx / 2, y: cyBase - dy, val: outerDigits[1], isCenter: false },
+    { x: cxBase - dx, y: cyBase, val: outerDigits[2], isCenter: false },
+    { x: cxBase, y: cyBase, val: centerDigit, isCenter: true },
+    { x: cxBase + dx, y: cyBase, val: outerDigits[3], isCenter: false },
+    { x: cxBase - dx / 2, y: cyBase + dy, val: outerDigits[4], isCenter: false },
+    { x: cxBase + dx / 2, y: cyBase + dy, val: outerDigits[5], isCenter: false }
+  ];
+
+  boardHexes.forEach((h) => {
+    const fill = h.isCenter ? '#e63946' : '#48bfe3';
+    const shadow = h.isCenter ? 'rgba(230, 57, 70, 0.35)' : 'rgba(15, 23, 42, 0.14)';
+    drawHexagonCanvas(ctx, h.x, h.y, hexR, fill, shadow);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 62px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(h.val, h.x, h.y + 21);
+  });
+
+  drawRoundedRectCanvas(ctx, 116, 756, 848, 244, 40);
+  ctx.fillStyle = '#f8fafc';
   ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#e2e8f0';
   ctx.stroke();
 
   const cols = [
-    { label: 'OBJECTIU', val: repteTarget, color: '#ffffff', cx: 258 },
-    { label: 'SOLUCIONS', val: `${trobades}/${objectiu}+`, color: '#48bfe3', cx: 540 },
-    { label: 'PUNTS', val: String(gameState.score), color: '#fbbf24', cx: 822 }
+    { label: 'OBJECTIU', val: repteTarget, color: '#0f172a', cx: 258 },
+    { label: 'SOLUCIONS', val: `${trobades}/${objectiu}+`, color: '#e63946', cx: 540 },
+    { label: 'PUNTS', val: String(gameState.score), color: '#0f172a', cx: 822 }
   ];
 
   cols.forEach((c, idx) => {
-    ctx.fillStyle = '#94a3b8';
+    ctx.fillStyle = '#64748b';
     ctx.font = '800 24px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(c.label, c.cx, 776);
+    ctx.fillText(c.label, c.cx, 826);
 
     ctx.fillStyle = c.color;
     ctx.font = '800 68px "JetBrains Mono", monospace';
-    ctx.fillText(c.val, c.cx, 882);
+    ctx.fillText(c.val, c.cx, 932);
 
     if (idx < 2) {
       const divX = idx === 0 ? 399 : 681;
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(divX, 744);
-      ctx.lineTo(divX, 914);
+      ctx.moveTo(divX, 794);
+      ctx.lineTo(divX, 962);
       ctx.stroke();
     }
   });
 
-  drawRoundedRectCanvas(ctx, 116, 996, 848, 196, 36);
-  ctx.fillStyle = isEuler ? 'rgba(245, 158, 11, 0.14)' : 'rgba(230, 57, 70, 0.12)';
+  drawRoundedRectCanvas(ctx, 116, 1038, 848, 190, 36);
+  ctx.fillStyle = isEuler ? '#fffbeb' : '#fff1f2';
   ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = isEuler ? 'rgba(251, 191, 36, 0.45)' : 'rgba(251, 113, 133, 0.35)';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = isEuler ? '#fde68a' : '#fecdd3';
   ctx.stroke();
 
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#94a3b8';
+  ctx.fillStyle = '#64748b';
   ctx.font = '800 24px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('RANG ASSOLIT', 156, 1058);
+  ctx.fillText('RANG ASSOLIT', 156, 1098);
 
-  ctx.fillStyle = isEuler ? '#fbbf24' : '#fb7185';
-  ctx.font = '900 64px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(rankName, 156, 1138);
+  ctx.fillStyle = isEuler ? '#d97706' : '#e63946';
+  ctx.font = '900 62px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(rankName, 156, 1176);
 
-  drawRoundedRectCanvas(ctx, 116, 1232, 848, 146, 34);
-  ctx.fillStyle = tutisCount > 0 ? 'rgba(245, 158, 11, 0.2)' : 'rgba(15, 23, 42, 0.55)';
+  drawRoundedRectCanvas(ctx, 116, 1264, 848, 142, 34);
+  ctx.fillStyle = tutisCount > 0 ? '#fef3c7' : '#f8fafc';
   ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = tutisCount > 0 ? 'rgba(251, 191, 36, 0.7)' : 'rgba(148, 163, 184, 0.25)';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = tutisCount > 0 ? '#f59e0b' : '#e2e8f0';
   ctx.stroke();
 
   ctx.textAlign = 'left';
-  ctx.fillStyle = tutisCount > 0 ? '#fde68a' : '#94a3b8';
+  ctx.fillStyle = tutisCount > 0 ? '#b45309' : '#64748b';
   ctx.font = '800 30px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(tutisCount > 0 ? '🌟 TUTIS DESCOBERTS' : '☆ REPTE TUTI (7 XIFRES)', 156, 1316);
+  ctx.fillText(tutisCount > 0 ? '🌟 TUTIS DESCOBERTS' : '☆ REPTE TUTI (7 XIFRES)', 156, 1346);
 
   ctx.textAlign = 'right';
-  ctx.fillStyle = tutisCount > 0 ? '#fbbf24' : '#cbd5e1';
+  ctx.fillStyle = tutisCount > 0 ? '#b45309' : '#94a3b8';
   ctx.font = '800 38px "JetBrains Mono", monospace';
-  ctx.fillText(tutisCount > 0 ? `x${tutisCount}` : '0', 924, 1318);
+  ctx.fillText(tutisCount > 0 ? `x${tutisCount}` : '0', 924, 1348);
 
-  drawRoundedRectCanvas(ctx, 116, 1428, 848, 38, 19);
-  ctx.fillStyle = 'rgba(51, 65, 85, 0.9)';
+  drawRoundedRectCanvas(ctx, 116, 1450, 848, 36, 18);
+  ctx.fillStyle = '#e2e8f0';
   ctx.fill();
 
   if (pctBarra > 0) {
-    const fillW = Math.max(38, Math.round((848 * pctBarra) / 100));
-    drawRoundedRectCanvas(ctx, 116, 1428, fillW, 38, 19);
-    const barGrad = ctx.createLinearGradient(116, 1428, 116 + fillW, 1428);
+    const fillW = Math.max(36, Math.round((848 * pctBarra) / 100));
+    drawRoundedRectCanvas(ctx, 116, 1450, fillW, 36, 18);
+    const barGrad = ctx.createLinearGradient(116, 1450, 116 + fillW, 1450);
     if (isEuler) {
       barGrad.addColorStop(0, '#f59e0b');
-      barGrad.addColorStop(1, '#fde047');
+      barGrad.addColorStop(1, '#fbbf24');
     } else {
       barGrad.addColorStop(0, '#e63946');
       barGrad.addColorStop(1, '#fb7185');
@@ -1245,25 +1278,25 @@ function buildVerticalStoryCanvas() {
   }
 
   ctx.textAlign = 'right';
-  ctx.fillStyle = '#cbd5e1';
+  ctx.fillStyle = '#64748b';
   ctx.font = '700 26px "JetBrains Mono", monospace';
-  ctx.fillText(`${pctReal}% de la meta diària`, 960, 1510);
+  ctx.fillText(`${pctReal}% de la meta diària`, 960, 1528);
 
-  drawRoundedRectCanvas(ctx, 116, 1564, 848, 210, 40);
-  const ctaGrad = ctx.createLinearGradient(116, 1564, 964, 1774);
+  drawRoundedRectCanvas(ctx, 116, 1576, 848, 212, 40);
+  const ctaGrad = ctx.createLinearGradient(116, 1576, 964, 1788);
   ctaGrad.addColorStop(0, '#e63946');
-  ctaGrad.addColorStop(1, '#be123c');
+  ctaGrad.addColorStop(1, '#d62839');
   ctx.fillStyle = ctaGrad;
   ctx.fill();
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffffff';
   ctx.font = '900 38px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText("T'atreveixes a superar-me? 🤔", 540, 1646);
+  ctx.fillText("T'atreveixes a superar-me? 🤔", 540, 1658);
 
   ctx.fillStyle = '#ffe4e6';
   ctx.font = '700 30px "JetBrains Mono", monospace';
-  ctx.fillText('Juga gratis a www.matelogic.cat', 540, 1716);
+  ctx.fillText('Juga gratis a www.matelogic.cat', 540, 1728);
 
   return canvas;
 }
@@ -1311,7 +1344,7 @@ async function shareVisualCard() {
       } catch (e) {}
     }
 
-    const canvas = buildVerticalStoryCanvas();
+    const canvas = await buildVerticalStoryCanvas();
     const repteNum = DAILY_GAME ? DAILY_GAME.num : '000';
     const fileName = `matelogic-story-${repteNum}.png`;
     const dataUrl = canvas.toDataURL('image/png');
