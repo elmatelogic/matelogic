@@ -206,6 +206,32 @@ function triggerShakeDisplay() {
   }
 }
 
+function flashUsedHexagons(usedValuesSet) {
+  if (!usedValuesSet || usedValuesSet.size === 0) return;
+
+  outerPositions.forEach((val, idx) => {
+    if (usedValuesSet.has(val)) {
+      const btn = document.getElementById(`hex-${idx}`);
+      if (btn) {
+        btn.classList.remove('hex-reward');
+        void btn.offsetWidth;
+        btn.classList.add('hex-reward');
+        setTimeout(() => btn.classList.remove('hex-reward'), 560);
+      }
+    }
+  });
+
+  if (DAILY_GAME && usedValuesSet.has(DAILY_GAME.center)) {
+    const centerBtn = document.getElementById('hex-center');
+    if (centerBtn) {
+      centerBtn.classList.remove('hex-reward');
+      void centerBtn.offsetWidth;
+      centerBtn.classList.add('hex-reward');
+      setTimeout(() => centerBtn.classList.remove('hex-reward'), 560);
+    }
+  }
+}
+
 function syncUsedNumbers() {
   usedNumbers.clear();
   tokens.forEach(t => {
@@ -628,6 +654,9 @@ async function handleSubmit() {
   }
 
   const rawExpr = tokens.map(t => t.val).join('');
+  const usedValuesSnapshot = new Set(
+    tokens.filter(t => t.type === 'num').map(t => parseInt(t.val, 10))
+  );
   const submitBtn = document.getElementById('submit-btn');
   submitBtn.disabled = true;
 
@@ -703,6 +732,7 @@ async function handleSubmit() {
     cursorIndex = 0;
     clearTokensSession();
     renderOuterHexagons();
+    flashUsedHexagons(usedValuesSnapshot);
     updateDisplay();
   } catch (err) {
     triggerShakeDisplay();
@@ -735,16 +765,29 @@ function updateScoreboard() {
 
   const m50 = document.getElementById('milestone-50');
   const m100 = document.getElementById('milestone-100');
+  const mLabel50 = document.getElementById('milestone-label-50');
+  const mLabel100 = document.getElementById('milestone-label-100');
   const isEuler = trobades > objectiu;
 
   if (m50) {
     if (pctReal >= 50) m50.className = `absolute left-1/2 -translate-x-1/2 w-1.5 h-3.5 rounded-full shadow-sm transition-colors ${isEuler ? 'bg-amber-400' : 'bg-brand-red dark:bg-rose-400'}`;
     else m50.className = "absolute left-1/2 -translate-x-1/2 w-1 h-3 rounded-full bg-white dark:bg-slate-800 shadow-sm border border-slate-300 dark:border-slate-600 transition-colors";
   }
+
+  if (mLabel50) {
+    if (pctReal >= 50) mLabel50.className = `absolute left-1/2 -translate-x-1/2 transition-colors ${isEuler ? 'text-amber-500' : 'text-brand-red dark:text-rose-400'}`;
+    else mLabel50.className = "absolute left-1/2 -translate-x-1/2 transition-colors text-slate-400 dark:text-slate-500";
+  }
   
   if (m100) {
     if (pctReal >= 100) m100.className = `absolute right-0.5 w-1.5 h-3.5 rounded-full shadow-sm transition-colors ${isEuler ? 'bg-amber-400' : 'bg-brand-red dark:bg-rose-400'}`;
     else m100.className = "absolute right-0.5 w-1 h-3 rounded-full bg-white dark:bg-slate-800 shadow-sm border border-slate-300 dark:border-slate-600 transition-colors";
+  }
+
+  if (mLabel100) {
+    if (isEuler) mLabel100.className = "absolute right-0 transition-colors text-amber-500 font-extrabold";
+    else if (pctReal >= 100) mLabel100.className = "absolute right-0 transition-colors text-emerald-600 dark:text-emerald-400 font-extrabold";
+    else mLabel100.className = "absolute right-0 transition-colors text-slate-400 dark:text-slate-500";
   }
 
   if (isEuler) {
@@ -768,6 +811,7 @@ function updateScoreboard() {
   }
 
   const baseBoxClasses = "group flex flex-col items-center justify-center px-1 rounded-xl transition-all cursor-pointer select-none active:scale-95";
+  const nextRankHint = document.getElementById('next-rank-hint');
   let rangText = "Principiant";
   let hintText = "";
 
@@ -775,23 +819,41 @@ function updateScoreboard() {
     rangText = "Euler ✨";
     const extra = trobades - objectiu;
     hintText = `✨ Has superat el repte amb <strong>+${extra} solucions extres</strong>! Ets al màxim nivell <strong>Euler</strong>!`;
+    if (nextRankHint) {
+      nextRankHint.innerText = "Nivell màxim assolit!";
+      nextRankHint.className = "text-[10px] font-bold text-amber-600 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 px-2 py-0.5 rounded-full border border-amber-200 dark:border-amber-800";
+    }
     if (solBoxEl) solBoxEl.className = `${baseBoxClasses} bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 hover:bg-amber-100/60 dark:hover:bg-amber-900/50`;
     if (solCountEl) solCountEl.className = "text-2xl sm:text-3xl font-black text-amber-500 font-mono";
     if (solTargetDisplay) solTargetDisplay.innerHTML = `<span class="text-[11px] text-amber-600 dark:text-amber-400 font-extrabold ml-1">(+${extra})</span>`;
   } else if (pctReal >= 100) {
     rangText = "Geni 🎓";
     hintText = `🎉 Has completat l'objectiu diari! Troba <strong>1 solució més</strong> per desbloquejar el rang secret <strong>Euler ✨</strong>.`;
+    if (nextRankHint) {
+      nextRankHint.innerText = "Següent: Euler ✨ (+1)";
+      nextRankHint.className = "text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800";
+    }
     if (solBoxEl) solBoxEl.className = `${baseBoxClasses} bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100/60 dark:hover:bg-emerald-900/50`;
     if (solCountEl) solCountEl.className = "text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 font-mono";
     if (solTargetDisplay) solTargetDisplay.innerHTML = `/ ${objectiu}+`;
   } else if (pctReal >= 50) {
     rangText = "Mestre/a 🎖";
-    hintText = `🎖️ Molt bé! Et falten només <strong>${objectiu - trobades} solucions</strong> per assolir el nivell <strong>Geni 🎓</strong>.`;
+    const faltenGeni = objectiu - trobades;
+    hintText = `🎖️ Molt bé! Et falten només <strong>${faltenGeni} solucions</strong> per assolir el nivell <strong>Geni 🎓</strong>.`;
+    if (nextRankHint) {
+      nextRankHint.innerText = `Geni 🎓 (-${faltenGeni})`;
+      nextRankHint.className = "text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/90 px-2 py-0.5 rounded-full border border-slate-200/70 dark:border-slate-700/70";
+    }
     if (solBoxEl) solBoxEl.className = `${baseBoxClasses} hover:bg-slate-50 dark:hover:bg-slate-700/40`;
     if (solCountEl) solCountEl.className = "text-2xl sm:text-3xl font-black text-brand-red font-mono";
     if (solTargetDisplay) solTargetDisplay.innerHTML = `/ ${objectiu}+`;
   } else {
-    hintText = `🎯 Et falten <strong>${Math.ceil(objectiu * 0.5) - trobades} solucions</strong> per arribar al rang <strong>Mestre/a 🎖</strong>.`;
+    const faltenMestre = Math.max(1, Math.ceil(objectiu * 0.5) - trobades);
+    hintText = `🎯 Et falten <strong>${faltenMestre} solucions</strong> per arribar al rang <strong>Mestre/a 🎖</strong>.`;
+    if (nextRankHint) {
+      nextRankHint.innerText = `Mestre/a 🎖 (-${faltenMestre})`;
+      nextRankHint.className = "text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/90 px-2 py-0.5 rounded-full border border-slate-200/70 dark:border-slate-700/70";
+    }
     if (solBoxEl) solBoxEl.className = `${baseBoxClasses} hover:bg-slate-50 dark:hover:bg-slate-700/40`;
     if (solCountEl) solCountEl.className = "text-2xl sm:text-3xl font-black text-brand-red font-mono";
     if (solTargetDisplay) solTargetDisplay.innerHTML = `/ ${objectiu}+`;
@@ -915,11 +977,42 @@ function openModal(id) {
   if (id === 'share-modal') {
     const trobades = gameState.solutions.length;
     const total = DAILY_GAME ? DAILY_GAME.total : 22;
+    const pctReal = total ? Math.round((trobades / total) * 100) : 0;
+    const pctBarra = Math.min(pctReal, 100);
+    const isEuler = trobades > total;
+    const tutisCount = gameState.solutions.filter(s => s.esTuti === true).length;
+
     document.getElementById('share-modal-num').innerText = `#${DAILY_GAME ? DAILY_GAME.num : '001'}`;
     document.getElementById('share-modal-target').innerText = DAILY_GAME ? DAILY_GAME.target : 0;
     document.getElementById('share-modal-count').innerText = trobades;
     document.getElementById('share-modal-total').innerText = total;
-    document.getElementById('share-modal-rank').innerText = document.getElementById('rank-label').innerText;
+    document.getElementById('share-modal-score').innerText = gameState.score;
+    document.getElementById('share-modal-date').innerText = DAILY_GAME ? DAILY_GAME.data : '--/--/----';
+
+    const shareRankEl = document.getElementById('share-modal-rank');
+    shareRankEl.innerText = document.getElementById('rank-label').innerText;
+    shareRankEl.className = isEuler
+      ? "font-extrabold text-base text-amber-400"
+      : "font-extrabold text-base text-rose-400";
+
+    const tutisWrap = document.getElementById('share-modal-tutis-wrap');
+    const tutisText = document.getElementById('share-modal-tutis');
+    if (tutisWrap && tutisText) {
+      if (tutisCount > 0) {
+        tutisWrap.classList.remove('hidden');
+        tutisText.innerText = `🌟 x${tutisCount}`;
+      } else {
+        tutisWrap.classList.add('hidden');
+      }
+    }
+
+    const shareCardBar = document.getElementById('share-card-bar');
+    if (shareCardBar) {
+      shareCardBar.style.width = `${pctBarra}%`;
+      shareCardBar.className = isEuler
+        ? "h-full bg-gradient-to-r from-amber-400 to-yellow-300 rounded-full"
+        : "h-full bg-gradient-to-r from-brand-red to-rose-400 rounded-full";
+    }
     
     updateCountdown();
     if (countdownInterval) clearInterval(countdownInterval);
@@ -945,6 +1038,227 @@ function closeModal(id) {
     countdownInterval = null;
   }
   document.getElementById(id).classList.add('hidden');
+}
+
+function drawRoundedRectCanvas(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+async function shareVisualCard() {
+  const btn = document.getElementById('share-img-btn');
+  const originalHtml = btn ? btn.innerHTML : '';
+
+  try {
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<span>⏳</span> Generant...';
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 1080;
+    canvas.height = 1080;
+    const ctx = canvas.getContext('2d');
+
+    const trobades = gameState.solutions.length;
+    const objectiu = (DAILY_GAME && DAILY_GAME.total) ? DAILY_GAME.total : 22;
+    const pctReal = objectiu ? Math.round((trobades / objectiu) * 100) : 0;
+    const pctBarra = Math.min(pctReal, 100);
+    const isEuler = trobades > objectiu;
+    const tutisCount = gameState.solutions.filter(s => s.esTuti === true).length;
+    const rankName = document.getElementById('rank-label').innerText;
+    const repteNum = DAILY_GAME ? DAILY_GAME.num : '000';
+    const repteDate = DAILY_GAME ? DAILY_GAME.data : '';
+    const repteTarget = DAILY_GAME ? String(DAILY_GAME.target) : '--';
+
+    const bgGrad = ctx.createLinearGradient(0, 0, 1080, 1080);
+    bgGrad.addColorStop(0, '#0f172a');
+    bgGrad.addColorStop(0.5, '#1e293b');
+    bgGrad.addColorStop(1, '#0f172a');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, 1080, 1080);
+
+    drawRoundedRectCanvas(ctx, 56, 56, 968, 968, 56);
+    ctx.fillStyle = 'rgba(30, 41, 59, 0.72)';
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = isEuler ? 'rgba(251, 191, 36, 0.55)' : 'rgba(148, 163, 184, 0.25)';
+    ctx.stroke();
+
+    const hx = 148, hy = 152, hr = 36;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const ang = (Math.PI / 3) * i - Math.PI / 2;
+      const px = hx + hr * Math.cos(ang);
+      const py = hy + hr * Math.sin(ang);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = '#e63946';
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 44px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('MATELÒGIC', 204, 167);
+
+    drawRoundedRectCanvas(ctx, 770, 114, 196, 68, 22);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+    ctx.stroke();
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '700 30px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`#${repteNum}`, 868, 159);
+
+    // Línia separadora
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(112, 224);
+    ctx.lineTo(968, 224);
+    ctx.stroke();
+
+    drawRoundedRectCanvas(ctx, 112, 268, 856, 236, 36);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.65)';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+    ctx.stroke();
+
+    const cols = [
+      { label: 'OBJECTIU', val: repteTarget, color: '#ffffff', cx: 255 },
+      { label: 'SOLUCIONS', val: `${trobades}/${objectiu}+`, color: '#48bfe3', cx: 540 },
+      { label: 'PUNTS', val: String(gameState.score), color: '#fbbf24', cx: 825 }
+    ];
+
+    cols.forEach((c, idx) => {
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '800 22px "Plus Jakarta Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(c.label, c.cx, 336);
+
+      ctx.fillStyle = c.color;
+      ctx.font = '700 66px "JetBrains Mono", monospace';
+      ctx.fillText(c.val, c.cx, 434);
+
+      if (idx < 2) {
+        const divX = idx === 0 ? 397 : 683;
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+        ctx.beginPath();
+        ctx.moveTo(divX, 306);
+        ctx.lineTo(divX, 466);
+        ctx.stroke();
+      }
+    });
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '800 24px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('RANG ASSOLIT', 120, 582);
+
+    ctx.fillStyle = isEuler ? '#fbbf24' : '#fb7185';
+    ctx.font = '900 58px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(rankName, 120, 654);
+
+    if (tutisCount > 0) {
+      drawRoundedRectCanvas(ctx, 730, 566, 234, 88, 28);
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.18)';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.6)';
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fcd34d';
+      ctx.font = '800 34px "JetBrains Mono", monospace';
+      ctx.fillText(`🌟 x${tutisCount}`, 847, 622);
+    }
+
+    drawRoundedRectCanvas(ctx, 116, 718, 848, 34, 17);
+    ctx.fillStyle = 'rgba(51, 65, 85, 0.85)';
+    ctx.fill();
+
+    if (pctBarra > 0) {
+      const fillW = Math.max(34, Math.round((848 * pctBarra) / 100));
+      drawRoundedRectCanvas(ctx, 116, 718, fillW, 34, 17);
+      const barGrad = ctx.createLinearGradient(116, 718, 116 + fillW, 718);
+      if (isEuler) {
+        barGrad.addColorStop(0, '#f59e0b');
+        barGrad.addColorStop(1, '#fde047');
+      } else {
+        barGrad.addColorStop(0, '#e63946');
+        barGrad.addColorStop(1, '#fb7185');
+      }
+      ctx.fillStyle = barGrad;
+      ctx.fill();
+    }
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '700 24px "JetBrains Mono", monospace';
+    ctx.fillText(`${pctReal}% completat`, 960, 792);
+
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+    ctx.beginPath();
+    ctx.moveTo(112, 862);
+    ctx.lineTo(968, 862);
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '700 26px "JetBrains Mono", monospace';
+    ctx.fillText(repteDate, 120, 932);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '800 28px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('www.matelogic.cat', 960, 932);
+
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    const fileName = `matelogic-${repteNum}.png`;
+
+    if (blob && navigator.canShare) {
+      const file = new File([blob], fileName, { type: 'image/png' });
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: `Matelògic #${repteNum}`,
+          text: `Matelògic #${repteNum} — ${rankName} (${trobades}/${objectiu}+) 👉 https://www.matelogic.cat`
+        });
+        return;
+      }
+    }
+
+    const url = canvas.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    a.click();
+    showToast("Targeta descarregada!", "success");
+  } catch (e) {
+    if (e && e.name !== 'AbortError') {
+      showToast("No s'ha pogut generar la targeta", "error");
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = originalHtml;
+    }
+  }
 }
 
 async function copyShareText() {
