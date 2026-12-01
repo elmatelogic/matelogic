@@ -897,7 +897,6 @@ function updateScoreboard() {
   }
 
   const baseBoxClasses = "group flex flex-col items-center justify-center px-1 rounded-xl transition-all cursor-pointer select-none active:scale-95";
-  const nextRankHint = document.getElementById('next-rank-hint');
   let rangText = "Principiant";
   let hintText = "";
 
@@ -905,20 +904,12 @@ function updateScoreboard() {
     rangText = "Euler ✨";
     const extra = trobades - objectiu;
     hintText = `✨ Has superat el repte amb <strong>+${extra} solucions extres</strong>! Ets al màxim nivell <strong>Euler</strong>!`;
-    if (nextRankHint) {
-      nextRankHint.innerText = "Nivell màxim!";
-      nextRankHint.className = "text-[9.5px] sm:text-[10px] font-bold text-amber-600 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 px-2 py-0.5 rounded-full border border-amber-200 dark:border-amber-800 whitespace-nowrap";
-    }
     if (solBoxEl) solBoxEl.className = `${baseBoxClasses} bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 hover:bg-amber-100/60 dark:hover:bg-amber-900/50`;
     if (solCountEl) solCountEl.className = "text-2xl sm:text-3xl font-black text-amber-500 font-mono";
     if (solTargetDisplay) solTargetDisplay.innerHTML = `<span class="text-[11px] text-amber-600 dark:text-amber-400 font-extrabold ml-1">(+${extra})</span>`;
   } else if (pctReal >= 100) {
     rangText = "Geni 🎓";
     hintText = `🎉 Has completat l'objectiu diari! Troba <strong>1 solució més</strong> per desbloquejar el rang secret <strong>Euler ✨</strong>.`;
-    if (nextRankHint) {
-      nextRankHint.innerText = "Euler ✨ (+1)";
-      nextRankHint.className = "text-[9.5px] sm:text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800 whitespace-nowrap";
-    }
     if (solBoxEl) solBoxEl.className = `${baseBoxClasses} bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100/60 dark:hover:bg-emerald-900/50`;
     if (solCountEl) solCountEl.className = "text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 font-mono";
     if (solTargetDisplay) solTargetDisplay.innerHTML = `/ ${objectiu}+`;
@@ -926,20 +917,12 @@ function updateScoreboard() {
     rangText = "Mestre/a 🎖";
     const faltenGeni = objectiu - trobades;
     hintText = `🎖️ Molt bé! Et falten només <strong>${faltenGeni} solucions</strong> per assolir el nivell <strong>Geni 🎓</strong>.`;
-    if (nextRankHint) {
-      nextRankHint.innerText = `Geni 🎓 (-${faltenGeni})`;
-      nextRankHint.className = "text-[9.5px] sm:text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/90 px-2 py-0.5 rounded-full border border-slate-200/70 dark:border-slate-700/70 whitespace-nowrap";
-    }
     if (solBoxEl) solBoxEl.className = `${baseBoxClasses} hover:bg-slate-50 dark:hover:bg-slate-700/40`;
     if (solCountEl) solCountEl.className = "text-2xl sm:text-3xl font-black text-brand-red font-mono";
     if (solTargetDisplay) solTargetDisplay.innerHTML = `/ ${objectiu}+`;
   } else {
     const faltenMestre = Math.max(1, Math.ceil(objectiu * 0.5) - trobades);
     hintText = `🎯 Et falten <strong>${faltenMestre} solucions</strong> per arribar al rang <strong>Mestre/a 🎖</strong>.`;
-    if (nextRankHint) {
-      nextRankHint.innerText = `Mestre/a 🎖 (-${faltenMestre})`;
-      nextRankHint.className = "text-[9.5px] sm:text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/90 px-2 py-0.5 rounded-full border border-slate-200/70 dark:border-slate-700/70 whitespace-nowrap";
-    }
     if (solBoxEl) solBoxEl.className = `${baseBoxClasses} hover:bg-slate-50 dark:hover:bg-slate-700/40`;
     if (solCountEl) solCountEl.className = "text-2xl sm:text-3xl font-black text-brand-red font-mono";
     if (solTargetDisplay) solTargetDisplay.innerHTML = `/ ${objectiu}+`;
@@ -1117,7 +1100,7 @@ function openModal(id) {
 }
 
 function closeModal(id) {
-  if (!window.duelState || !window.duelState.active) {
+  if ((!window.duelState || !window.duelState.active) && (!window.extraModeState || !window.extraModeState.active)) {
     document.body.classList.remove('overflow-hidden');
   }
   if (id === 'share-modal' && countdownInterval) {
