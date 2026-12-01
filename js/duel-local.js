@@ -23,6 +23,7 @@ window.duelState = duelState;
 
 function initDuelLocal() {
   setupDuelDeleteEvents();
+  setupDuelDisplaySwipeEvents();
   setupDuelKeyEvents();
 }
 
@@ -84,10 +85,16 @@ function setDuelRondes(rondes) {
 
 function generarRuscAleatoriLocal() {
   const TARGETS_DUEL = [
-    24, 27, 28, 31, 33, 35, 36, 37, 38, 40,
-    42, 45, 48, 49, 50, 52, 54, 56, 58, 60,
-    62, 63, 64, 65, 68, 70, 72, 75, 76, 80,
-    81, 84, 85, 88, 90, 92, 95, 96, 99, 100
+    18, 20, 21, 22, 23, 24, 25, 26, 27, 28,
+    29, 30, 31, 32, 33, 34, 35, 36, 37, 38,
+    39, 40, 41, 42, 43, 44, 45, 46, 47, 48,
+    49, 50, 51, 52, 53, 54, 55, 56, 57, 58,
+    59, 60, 61, 62, 64, 65, 66, 67, 68, 69,
+    70, 71, 72, 73, 74, 75, 76, 77, 78, 79,
+    80, 81, 82, 83, 84, 85, 86, 88, 89, 90,
+    92, 94, 95, 96, 98, 99, 100, 102, 104, 105,
+    106, 108, 110, 112, 114, 115, 116, 120, 124, 125,
+    126, 128, 130, 132, 135, 140, 144, 150, 160, 168
   ];
   const target = TARGETS_DUEL[Math.floor(Math.random() * TARGETS_DUEL.length)];
   const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -158,6 +165,32 @@ function syncDuelUsedNumbers() {
       duelState.usedNumbers.add(parseInt(t.val, 10));
     }
   });
+}
+
+function flashDuelUsedHexagons(usedValuesSet) {
+  if (!usedValuesSet || usedValuesSet.size === 0) return;
+
+  duelState.outer.forEach((val, idx) => {
+    if (usedValuesSet.has(val)) {
+      const btn = document.getElementById(`duel-hex-${idx}`);
+      if (btn) {
+        btn.classList.remove('hex-reward');
+        void btn.offsetWidth;
+        btn.classList.add('hex-reward');
+        setTimeout(() => btn.classList.remove('hex-reward'), 430);
+      }
+    }
+  });
+
+  if (duelState.game && usedValuesSet.has(duelState.game.center)) {
+    const centerBtn = document.getElementById('duel-hex-center');
+    if (centerBtn) {
+      centerBtn.classList.remove('hex-reward');
+      void centerBtn.offsetWidth;
+      centerBtn.classList.add('hex-reward');
+      setTimeout(() => centerBtn.classList.remove('hex-reward'), 430);
+    }
+  }
 }
 
 function startDuelTurn() {
@@ -340,19 +373,25 @@ function renderDuelHexagons() {
     const btn = document.getElementById(`duel-hex-${idx}`);
     if (btn) {
       btn.textContent = val;
+      btn.setAttribute('aria-label', `Xifra ${val}`);
       if (duelState.usedNumbers.has(val)) {
         btn.classList.add('used');
+        btn.setAttribute('aria-disabled', 'true');
       } else {
         btn.classList.remove('used');
+        btn.setAttribute('aria-disabled', 'false');
       }
     }
   });
   const cBtn = document.getElementById('duel-hex-center');
   if (cBtn && duelState.game) {
+    cBtn.setAttribute('aria-label', `Dígit central ${duelState.game.center} (obligatori)`);
     if (duelState.usedNumbers.has(duelState.game.center)) {
       cBtn.classList.add('used');
+      cBtn.setAttribute('aria-disabled', 'true');
     } else {
       cBtn.classList.remove('used');
+      cBtn.setAttribute('aria-disabled', 'false');
     }
   }
 }
@@ -368,10 +407,10 @@ function shuffleDuelHexagons() {
 function triggerShakeDuelDisplay() {
   const displayEl = document.getElementById('duel-display-container');
   if (displayEl) {
-    displayEl.classList.remove('animate-shake');
+    displayEl.classList.remove('animate-shake', 'text-red-500', 'border-red-400');
     void displayEl.offsetWidth;
-    displayEl.classList.add('animate-shake');
-    setTimeout(() => displayEl.classList.remove('animate-shake'), 360);
+    displayEl.classList.add('animate-shake', 'text-red-500', 'border-red-400');
+    setTimeout(() => displayEl.classList.remove('animate-shake', 'text-red-500', 'border-red-400'), 380);
   }
 }
 
@@ -404,7 +443,17 @@ function updateDuelDisplay() {
       const t = duelState.tokens[i];
       const span = document.createElement('span');
       span.innerText = t.display;
-      span.className = "px-1 py-0.5 rounded cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700/60 transition-colors";
+      let baseClass = "px-1 py-0.5 rounded cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700/60 transition-colors ";
+      if (['+', '−', '×', '÷'].includes(t.display)) {
+        baseClass += "text-slate-400 font-medium mx-0.5";
+      } else if (t.display === '(' || t.display === ')') {
+        baseClass += "text-brand-blue font-black mx-0.5";
+      } else if (duelState.game && t.val === duelState.game.center.toString()) {
+        baseClass += "text-brand-red font-black";
+      } else {
+        baseClass += "text-slate-900 dark:text-white font-bold";
+      }
+      span.className = baseClass;
       span.onclick = (e) => {
         e.stopPropagation();
         setDuelCursorPosition(i + 1);
@@ -417,7 +466,7 @@ function updateDuelDisplay() {
     const ghostSpan = document.createElement('span');
     ghostSpan.innerText = ')'.repeat(pendents);
     ghostSpan.title = "Toca per tancar el parèntesi";
-    ghostSpan.className = "px-1 py-0.5 text-slate-300 dark:text-slate-600 cursor-pointer hover:text-slate-400 transition-colors select-none";
+    ghostSpan.className = "px-1 py-0.5 text-brand-blue/50 dark:text-brand-blue/40 font-black cursor-pointer hover:text-brand-blue transition-colors select-none";
     ghostSpan.onclick = (e) => {
       e.stopPropagation();
       setDuelCursorPosition(duelState.tokens.length);
@@ -643,6 +692,35 @@ function setupDuelDeleteEvents() {
     e.preventDefault();
     endPress(e);
   }, { passive: false });
+}
+
+function setupDuelDisplaySwipeEvents() {
+  const displayEl = document.getElementById('duel-display-container');
+  if (!displayEl) return;
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let startScrollLeft = 0;
+
+  displayEl.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) return;
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+    startScrollLeft = displayEl.scrollLeft;
+  }, { passive: true });
+
+  displayEl.addEventListener('touchend', (e) => {
+    if (!duelState.active || e.changedTouches.length !== 1 || duelState.tokens.length === 0) return;
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    const dy = e.changedTouches[0].clientY - touchStartY;
+    const scrollMoved = Math.abs(displayEl.scrollLeft - startScrollLeft) > 8;
+
+    if (!scrollMoved && dx < -48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      if (duelState.cursorIndex === 0 && duelState.tokens.length > 0) {
+        duelState.cursorIndex = duelState.tokens.length;
+      }
+      handleDuelDelete();
+    }
+  }, { passive: true });
 }
 
 function setupDuelKeyEvents() {
@@ -916,6 +994,7 @@ function submitDuelTurn() {
 
   const rawExpr = duelState.tokens.map(t => t.val).join('');
   const displayExpr = duelState.tokens.map(t => t.display).join(' ');
+  const usedValuesSnapshot = new Set(numTokens.map(t => parseInt(t.val, 10)));
 
   try {
     const { valor: res, canonic } = calcularExpressioLocal(rawExpr);
@@ -957,7 +1036,16 @@ function submitDuelTurn() {
       showToast(`Correcte! +${punts} pts`, "success");
     }
 
-    advanceDuelTurn();
+    stopDuelTimer();
+    duelState.tokens = [];
+    duelState.cursorIndex = 0;
+    renderDuelHexagons();
+    flashDuelUsedHexagons(usedValuesSnapshot);
+    updateDuelDisplay();
+
+    setTimeout(() => {
+      if (duelState.active) advanceDuelTurn();
+    }, 450);
 
   } catch (err) {
     triggerShakeDuelDisplay();
