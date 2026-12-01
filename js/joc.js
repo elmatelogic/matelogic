@@ -150,7 +150,7 @@ function updatePrintableSheet() {
   const dateEl = document.getElementById('sheet-date');
   const targetEl = document.getElementById('sheet-target');
   const centerEl = document.getElementById('sheet-val-center');
-  if (numEl) numEl.innerText = `Repte #${DAILY_GAME.num}`;
+  if (numEl) numEl.innerText = `Repte ${DAILY_GAME.num}`;
   if (dateEl) dateEl.innerText = DAILY_GAME.data;
   if (targetEl) targetEl.innerText = DAILY_GAME.target;
   if (centerEl) centerEl.textContent = DAILY_GAME.center;
@@ -191,7 +191,7 @@ async function initUI() {
     loadTokensSession();
     syncUsedNumbers();
 
-    document.getElementById('challenge-day-label').innerText = `Repte Núm. ${DAILY_GAME.num}`;
+    document.getElementById('challenge-day-label').innerText = `Repte ${DAILY_GAME.num}`;
     document.getElementById('challenge-date-label').innerText = DAILY_GAME.data;
     document.getElementById('target-value').innerText = DAILY_GAME.target;
     document.getElementById('center-val').innerText = DAILY_GAME.center;
@@ -667,6 +667,7 @@ function setupBackdropCloseEvents() {
 window.addEventListener('keydown', (e) => {
   if (['input', 'textarea'].includes(document.activeElement.tagName.toLowerCase())) return;
   if (window.duelState && window.duelState.active) return;
+  if (window.extraModeState && window.extraModeState.active) return;
 
   if (e.key === 'Backspace' || e.key === 'Delete') {
     e.preventDefault();
