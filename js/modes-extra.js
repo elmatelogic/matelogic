@@ -17,6 +17,12 @@ let extraModeState = {
   puzzles: []
 };
 
+let lastExtraSignatures = {
+  encadenat: '',
+  prohibida: '',
+  invers: ''
+};
+
 window.extraModeState = extraModeState;
 
 function openModesHub() {
@@ -220,14 +226,32 @@ function startExtraMode(mode) {
   closeModal('extra-result-modal');
 
   const forbiddenOpsPool = ['×', '÷', '+', '−'];
-  const forbiddenOp = mode === 'prohibida'
-    ? forbiddenOpsPool[Math.floor(Math.random() * forbiddenOpsPool.length)]
-    : null;
+  let forbiddenOp = null;
+  let board = null;
+  let signature = '';
+  let attempts = 0;
 
-  let board = generateSolvableBoard({ forbiddenOp });
-  while ((mode === 'encadenat' && board.solutions.length < 10) || (mode === 'invers' && board.solutions.length < 6)) {
+  do {
+    forbiddenOp = mode === 'prohibida'
+      ? forbiddenOpsPool[Math.floor(Math.random() * forbiddenOpsPool.length)]
+      : null;
+
     board = generateSolvableBoard({ forbiddenOp });
-  }
+    while ((mode === 'encadenat' && board.solutions.length < 10) || (mode === 'invers' && board.solutions.length < 6)) {
+      board = generateSolvableBoard({ forbiddenOp });
+    }
+
+    signature = `${board.center}-${[...board.outer].sort().join('')}-${forbiddenOp || ''}`;
+    attempts++;
+  } while (signature === lastExtraSignatures[mode] && attempts < 10);
+
+  lastExtraSignatures[mode] = signature;
+
+  const targets = mode === 'encadenat'
+    ? buildLadderTargets(board.solutions)
+    : [board.solutions[Math.floor(Math.random() * board.solutions.length)].val];
+
+  const puzzles = mode === 'invers' ? buildReversePuzzles(board) : [];
 
   extraModeState = {
     active: true,
@@ -242,12 +266,10 @@ function startExtraMode(mode) {
     timerSec: mode === 'encadenat' ? 60 : 0,
     score: 0,
     step: 0,
-    totalSteps: mode === 'encadenat' ? 8 : (mode === 'invers' ? 4 : 1),
-    targets: mode === 'encadenat'
-      ? buildLadderTargets(board.solutions)
-      : [board.solutions[Math.floor(Math.random() * board.solutions.length)].val],
+    totalSteps: mode === 'encadenat' ? targets.length : (mode === 'invers' ? puzzles.length : 1),
+    targets,
     forbiddenOp,
-    puzzles: mode === 'invers' ? buildReversePuzzles(board) : []
+    puzzles
   };
   window.extraModeState = extraModeState;
 
@@ -294,8 +316,7 @@ function configureExtraModeUI() {
 
   if (mode === 'encadenat') {
     titleEl.textContent = "Objectiu encadenat";
-    badgeEl.textContent = "Escalada";
-    badgeEl.className = "text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-sky-100 dark:bg-sky-950/70 text-brand-blueDark dark:text-brand-blue";
+    badgeEl.classList.add('hidden');
     bannerEl.innerHTML = "🏔️ Cada encert puja el llistó i suma <strong>+12s</strong> al rellotge.";
     box1Label.textContent = "Objectiu";
     box1Val.textContent = extraModeState.targets[extraModeState.step];
@@ -324,8 +345,7 @@ function configureExtraModeUI() {
   } else if (mode === 'invers') {
     const currentPuzzle = extraModeState.puzzles[extraModeState.step];
     titleEl.textContent = "Troba l'objectiu";
-    badgeEl.textContent = "Enginyeria inversa";
-    badgeEl.className = "text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300";
+    badgeEl.classList.add('hidden');
     bannerEl.innerHTML = "🧩 Toca la xifra del rusc o l'operador que substitueix <strong>?</strong>.";
     box1Label.textContent = "Resultat";
     box1Val.textContent = currentPuzzle ? currentPuzzle.target : '--';
@@ -841,7 +861,7 @@ function finishExtraMode(completed) {
     stepEl.textContent = `${extraModeState.step}/${extraModeState.targets.length}`;
     titleEl.textContent = completed ? "Cim conquerit!" : "Temps esgotat!";
     subEl.textContent = completed
-      ? "Has superat tots els graons de l'escalada matemàtica."
+      ? "Has superat tots els graons del repte encadenat."
       : `Has arribat fins al graó ${extraModeState.step + 1} de ${extraModeState.targets.length}.`;
   } else if (extraModeState.mode === 'prohibida') {
     stepEl.textContent = `Sense ${extraModeState.forbiddenOp}`;
@@ -849,7 +869,7 @@ function finishExtraMode(completed) {
     subEl.textContent = `Has assolit l'objectiu ${extraModeState.targets[0]} esquivant el signe ${extraModeState.forbiddenOp}.`;
   } else {
     stepEl.textContent = `${extraModeState.step}/${extraModeState.puzzles.length}`;
-    titleEl.textContent = "Enginyeria completada!";
+    titleEl.textContent = "Repte completat!";
     subEl.textContent = "Has deduït totes les peces ocultes del rusc.";
   }
 
