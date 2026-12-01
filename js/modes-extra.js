@@ -315,7 +315,7 @@ function configureExtraModeUI() {
 
   if (mode === 'encadenat') {
     titleEl.textContent = "Objectiu encadenat";
-    bannerEl.innerHTML = `<span class="w-8 h-8 shrink-0 rounded-xl bg-sky-100 dark:bg-sky-950/80 text-brand-blueDark dark:text-brand-blue flex items-center justify-center"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg></span><span>Cada encert puja el llistó i suma <strong>+12s</strong> al rellotge.</span>`;
+    bannerEl.innerHTML = `<span class="w-8 h-8 shrink-0 rounded-xl bg-sky-100 dark:bg-sky-950/80 text-brand-blueDark dark:text-brand-blue flex items-center justify-center"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg></span><span class="leading-snug text-left">Cada encert puja el llistó i suma <strong>+12s</strong> al rellotge</span>`;
     box1Label.textContent = "Objectiu";
     box1Val.textContent = extraModeState.targets[extraModeState.step];
     box2Label.textContent = "Graó";
@@ -328,7 +328,7 @@ function configureExtraModeUI() {
   } else if (mode === 'prohibida') {
     const nomsOp = { '×': 'la multiplicació (×)', '÷': 'la divisió (÷)', '+': 'la suma (+)', '−': 'la resta (−)' };
     titleEl.textContent = "Operació prohibida";
-    bannerEl.innerHTML = `<span class="w-8 h-8 shrink-0 rounded-xl bg-red-100 dark:bg-red-950/80 text-brand-red flex items-center justify-center"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" /></svg></span><span>Arriba a l'objectiu <strong>sense fer servir ${nomsOp[extraModeState.forbiddenOp]}</strong>.</span>`;
+    bannerEl.innerHTML = `<span class="w-8 h-8 shrink-0 rounded-xl bg-red-100 dark:bg-red-950/80 text-brand-red flex items-center justify-center"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" /></svg></span><span class="leading-snug text-left">Arriba a l'objectiu <strong>sense fer servir ${nomsOp[extraModeState.forbiddenOp]}</strong></span>`;
     box1Label.textContent = "Objectiu";
     box1Val.textContent = extraModeState.targets[0];
     box2Label.textContent = "Prohibit";
@@ -341,7 +341,7 @@ function configureExtraModeUI() {
   } else if (mode === 'invers') {
     const currentPuzzle = extraModeState.puzzles[extraModeState.step];
     titleEl.textContent = "Troba l'objectiu";
-    bannerEl.innerHTML = `<span class="w-8 h-8 shrink-0 rounded-xl bg-amber-100 dark:bg-amber-950/80 text-amber-600 dark:text-amber-400 flex items-center justify-center"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg></span><span>Toca la xifra del rusc o l'operador que substitueix <strong>?</strong>.</span>`;
+    bannerEl.innerHTML = `<span class="w-8 h-8 shrink-0 rounded-xl bg-amber-100 dark:bg-amber-950/80 text-amber-600 dark:text-amber-400 flex items-center justify-center"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg></span><span class="leading-snug text-left">Toca la xifra del rusc o l'operador que substitueix <strong>?</strong></span>`;
     box1Label.textContent = "Resultat";
     box1Val.textContent = currentPuzzle ? currentPuzzle.target : '--';
     box2Label.textContent = "Repte";
@@ -358,16 +358,10 @@ function configureExtraModeUI() {
 function renderReversePuzzleCard() {
   const puzzle = extraModeState.puzzles[extraModeState.step];
   const exprEl = document.getElementById('extra-reverse-expr');
-  const hintEl = document.getElementById('extra-reverse-hint');
   if (!puzzle || !exprEl) return;
 
   const htmlExpr = puzzle.maskedExpr.replace('?', '<span class="inline-flex items-center justify-center px-2.5 py-0.5 mx-0.5 rounded-lg bg-brand-red text-white font-black animate-pulse">?</span>');
   exprEl.innerHTML = `${htmlExpr} <span class="text-slate-400">=</span> <span class="text-brand-blueDark dark:text-brand-blue">${puzzle.target}</span>`;
-  if (hintEl) {
-    hintEl.textContent = puzzle.expectedType === 'num'
-      ? "Pista: falta una xifra del rusc"
-      : "Pista: falta un signe matemàtic (+, −, ×, ÷)";
-  }
 }
 
 function startExtraCountdown(initialSeconds) {
