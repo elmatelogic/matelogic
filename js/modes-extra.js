@@ -288,7 +288,6 @@ function startExtraMode(mode) {
 function configureExtraModeUI() {
   const mode = extraModeState.mode;
   const titleEl = document.getElementById('extra-mode-title');
-  const badgeEl = document.getElementById('extra-mode-badge');
   const bannerEl = document.getElementById('extra-mode-banner');
   const box1Label = document.getElementById('extra-box1-label');
   const box1Val = document.getElementById('extra-box1-val');
@@ -316,7 +315,6 @@ function configureExtraModeUI() {
 
   if (mode === 'encadenat') {
     titleEl.textContent = "Objectiu encadenat";
-    badgeEl.classList.add('hidden');
     bannerEl.innerHTML = "🏔️ Cada encert puja el llistó i suma <strong>+12s</strong> al rellotge.";
     box1Label.textContent = "Objectiu";
     box1Val.textContent = extraModeState.targets[extraModeState.step];
@@ -330,8 +328,6 @@ function configureExtraModeUI() {
   } else if (mode === 'prohibida') {
     const nomsOp = { '×': 'la multiplicació (×)', '÷': 'la divisió (÷)', '+': 'la suma (+)', '−': 'la resta (−)' };
     titleEl.textContent = "Operació prohibida";
-    badgeEl.textContent = `Sense ${extraModeState.forbiddenOp}`;
-    badgeEl.className = "text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-red-100 dark:bg-red-950/70 text-brand-red";
     bannerEl.innerHTML = `🚫 Arriba a l'objectiu <strong>sense fer servir ${nomsOp[extraModeState.forbiddenOp]}</strong>.`;
     box1Label.textContent = "Objectiu";
     box1Val.textContent = extraModeState.targets[0];
@@ -345,7 +341,6 @@ function configureExtraModeUI() {
   } else if (mode === 'invers') {
     const currentPuzzle = extraModeState.puzzles[extraModeState.step];
     titleEl.textContent = "Troba l'objectiu";
-    badgeEl.classList.add('hidden');
     bannerEl.innerHTML = "🧩 Toca la xifra del rusc o l'operador que substitueix <strong>?</strong>.";
     box1Label.textContent = "Resultat";
     box1Val.textContent = currentPuzzle ? currentPuzzle.target : '--';
