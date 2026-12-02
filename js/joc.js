@@ -407,11 +407,16 @@ function evaluateExpression() {
 
 function updateRecallButton() {
   const recallBtn = document.getElementById('recall-last-btn');
-  if (!recallBtn) return;
-  if (tokens.length === 0 && Array.isArray(lastSubmittedTokens) && lastSubmittedTokens.length > 0) {
-    recallBtn.classList.remove('hidden');
-  } else {
-    recallBtn.classList.add('hidden');
+  if (recallBtn) {
+    if (tokens.length === 0 && Array.isArray(lastSubmittedTokens) && lastSubmittedTokens.length > 0) {
+      recallBtn.classList.remove('hidden');
+    } else {
+      recallBtn.classList.add('hidden');
+    }
+  }
+  const clearAllBtn = document.getElementById('clear-all-btn');
+  if (clearAllBtn) {
+    clearAllBtn.disabled = tokens.length === 0;
   }
 }
 
@@ -478,6 +483,14 @@ function updateDisplay() {
     ghostSpan.className = "px-1 py-0.5 text-brand-blue/50 dark:text-brand-blue/40 font-black cursor-pointer hover:text-brand-blue select-none";
     ghostSpan.onclick = (e) => { e.stopPropagation(); setCursorPosition(tokens.length); appendChar(')'); };
     container.appendChild(ghostSpan);
+  }
+
+  const displayContainerEl = document.getElementById('display-container');
+  if (displayContainerEl) {
+    const spokenExpr = tokens.length > 0
+      ? tokens.map(t => t.display).join(' ')
+      : 'buida';
+    displayContainerEl.setAttribute('aria-label', `Operació actual: ${spokenExpr}`);
   }
 
   const assistEl = document.getElementById('assist-result');
@@ -717,6 +730,43 @@ function setupDisplaySwipeEvents() {
 function setupBackdropCloseEvents() {
   document.querySelectorAll('[id$="-modal"]').forEach(modal => {
     modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(modal.id); });
+
+    const sheet = modal.querySelector('#modes-hub-sheet') || modal.firstElementChild;
+    if (!sheet) return;
+    let startY = 0;
+    let currentY = 0;
+    let dragging = false;
+
+    sheet.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      if (sheet.scrollTop > 2) return;
+      startY = e.touches[0].clientY;
+      currentY = startY;
+      dragging = true;
+      sheet.style.transition = 'none';
+    }, { passive: true });
+
+    sheet.addEventListener('touchmove', (e) => {
+      if (!dragging || e.touches.length !== 1) return;
+      currentY = e.touches[0].clientY;
+      const dy = currentY - startY;
+      if (dy > 0) {
+        sheet.style.transform = `translateY(${dy}px)`;
+      }
+    }, { passive: true });
+
+    sheet.addEventListener('touchend', () => {
+      if (!dragging) return;
+      dragging = false;
+      const dy = currentY - startY;
+      sheet.style.transition = '';
+      if (dy > 90) {
+        sheet.style.transform = '';
+        closeModal(modal.id);
+      } else {
+        sheet.style.transform = '';
+      }
+    }, { passive: true });
   });
 }
 
