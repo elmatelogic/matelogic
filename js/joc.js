@@ -416,7 +416,11 @@ function updateRecallButton() {
   }
   const clearAllBtn = document.getElementById('clear-all-btn');
   if (clearAllBtn) {
-    clearAllBtn.disabled = tokens.length === 0;
+    if (tokens.length > 0) {
+      clearAllBtn.classList.remove('hidden');
+    } else {
+      clearAllBtn.classList.add('hidden');
+    }
   }
 }
 
