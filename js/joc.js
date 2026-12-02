@@ -245,6 +245,10 @@ async function initUI() {
     setupDeleteEvents();
     setupDisplaySwipeEvents();
     setupBackdropCloseEvents();
+    document.addEventListener('touchend', (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest('button') : null;
+      if (btn) btn.blur();
+    }, { passive: true });
     eventsInitialized = true;
   }
 
