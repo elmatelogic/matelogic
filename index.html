@@ -426,23 +426,21 @@
         <button id="recall-last-btn" onclick="recallLastExpression()" type="button" title="Recupera i edita l'última operació" aria-label="Recuperar l'última operació" class="hidden absolute -top-3 left-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-600 dark:text-slate-200 font-bold text-[10px] px-2.5 py-0.5 rounded-full shadow-xs border border-slate-200/90 dark:border-slate-600 transition-transform active:scale-95 z-20 flex items-center gap-1">
           <span>↺</span><span>Última</span>
         </button>
+        <button id="clear-all-btn" onclick="clearAllTokens()" type="button" title="Esborra tota l'operació" aria-label="Esborra tota l'operació" class="hidden absolute -top-3 left-2 bg-red-50 dark:bg-red-950/90 hover:bg-red-100 dark:hover:bg-red-900 text-brand-red dark:text-rose-300 font-bold text-[10px] px-2.5 py-0.5 rounded-full shadow-xs border border-red-200 dark:border-red-800/70 transition-transform active:scale-95 z-20 flex items-center gap-1">
+          <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 20H9l-5.293-5.293a1 1 0 010-1.414l9.586-9.586a2 2 0 012.828 0l4.172 4.172a2 2 0 010 2.828L12 19" />
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8.5 11.5l5 5" />
+          </svg>
+          <span>Neteja</span>
+        </button>
         <div id="assist-result" aria-live="polite" class="hidden absolute -top-3 right-1.5 bg-brand-blue text-white font-black text-xs px-2.5 py-0.5 rounded-full shadow-sm border border-blue-400 dark:border-blue-500 pointer-events-none z-20"></div>
         <div id="display-container" onclick="handleDisplayClick(event)" ondblclick="handleDisplayDoubleClick()" class="display-scroll w-full h-14 bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 rounded-2xl px-3 flex items-center font-mono font-bold tracking-wider text-slate-800 dark:text-white shadow-inner overflow-x-auto whitespace-nowrap cursor-text select-none">
           <div id="display-tokens" class="flex items-center min-w-full justify-center"></div>
         </div>
       </div>
       
-      <button onclick="moveCursor(1)" aria-label="Moure cursor a la dreta" class="h-12 w-11 -mx-1.5 shrink-0 flex items-center justify-center rounded-xl group active:scale-95 transition-transform">
+      <button onclick="moveCursor(1)" aria-label="Moure cursor a la dreta" class="h-12 w-11 -mr-1.5 shrink-0 flex items-center justify-center rounded-xl group active:scale-95 transition-transform">
         <span class="h-12 w-8 flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white text-sm font-bold shadow-xs">›</span>
-      </button>
-
-      <button id="clear-all-btn" onclick="clearAllTokens()" type="button" disabled aria-label="Esborra tota l'operació" title="Esborra tota l'operació" class="h-12 w-11 -mr-1.5 shrink-0 flex items-center justify-center rounded-xl group active:scale-95 transition-transform disabled:opacity-40 disabled:pointer-events-none">
-        <span class="h-12 w-9 flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 group-hover:text-brand-red group-hover:border-red-200 dark:group-hover:border-red-800/60 shadow-xs transition-colors">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 20H9l-5.293-5.293a1 1 0 010-1.414l9.586-9.586a2 2 0 012.828 0l4.172 4.172a2 2 0 010 2.828L12 19" />
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.5 11.5l5 5" />
-          </svg>
-        </span>
       </button>
     </div>
 
@@ -586,19 +584,20 @@
         <button onclick="moveExtraCursor(-1)" aria-label="Moure cursor a l'esquerra" class="h-12 w-11 -ml-1.5 shrink-0 flex items-center justify-center rounded-xl group active:scale-95 transition-transform">
           <span class="h-12 w-8 flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-sm font-bold shadow-xs">‹</span>
         </button>
-        <div id="extra-display-container" onclick="handleExtraDisplayClick(event)" class="display-scroll grow h-14 bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 rounded-2xl px-3 flex items-center font-mono font-bold tracking-wider text-slate-800 dark:text-white shadow-inner overflow-x-auto whitespace-nowrap cursor-text select-none">
-          <div id="extra-display-tokens" class="flex items-center min-w-full justify-center"></div>
-        </div>
-        <button onclick="moveExtraCursor(1)" aria-label="Moure cursor a la dreta" class="h-12 w-11 -mx-1.5 shrink-0 flex items-center justify-center rounded-xl group active:scale-95 transition-transform">
-          <span class="h-12 w-8 flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-sm font-bold shadow-xs">›</span>
-        </button>
-        <button id="extra-clear-all-btn" onclick="clearAllExtraTokens()" type="button" disabled aria-label="Esborra tota l'operació" title="Esborra tota l'operació" class="h-12 w-11 -mr-1.5 shrink-0 flex items-center justify-center rounded-xl group active:scale-95 transition-transform disabled:opacity-40 disabled:pointer-events-none">
-          <span class="h-12 w-9 flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 group-hover:text-brand-red shadow-xs transition-colors">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 20H9l-5.293-5.293a1 1 0 010-1.414l9.586-9.586a2 2 0 012.828 0l4.172 4.172a2 2 0 010 2.828L12 19" />
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.5 11.5l5 5" />
+        <div class="grow relative min-w-0">
+          <button id="extra-clear-all-btn" onclick="clearAllExtraTokens()" type="button" title="Esborra tota l'operació" aria-label="Esborra tota l'operació" class="hidden absolute -top-3 left-2 bg-red-50 dark:bg-red-950/90 hover:bg-red-100 dark:hover:bg-red-900 text-brand-red dark:text-rose-300 font-bold text-[10px] px-2.5 py-0.5 rounded-full shadow-xs border border-red-200 dark:border-red-800/70 transition-transform active:scale-95 z-20 flex items-center gap-1">
+            <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 20H9l-5.293-5.293a1 1 0 010-1.414l9.586-9.586a2 2 0 012.828 0l4.172 4.172a2 2 0 010 2.828L12 19" />
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8.5 11.5l5 5" />
             </svg>
-          </span>
+            <span>Neteja</span>
+          </button>
+          <div id="extra-display-container" onclick="handleExtraDisplayClick(event)" class="display-scroll w-full h-14 bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 rounded-2xl px-3 flex items-center font-mono font-bold tracking-wider text-slate-800 dark:text-white shadow-inner overflow-x-auto whitespace-nowrap cursor-text select-none">
+            <div id="extra-display-tokens" class="flex items-center min-w-full justify-center"></div>
+          </div>
+        </div>
+        <button onclick="moveExtraCursor(1)" aria-label="Moure cursor a la dreta" class="h-12 w-11 -mr-1.5 shrink-0 flex items-center justify-center rounded-xl group active:scale-95 transition-transform">
+          <span class="h-12 w-8 flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-sm font-bold shadow-xs">›</span>
         </button>
       </div>
 
