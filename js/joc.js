@@ -1,4 +1,5 @@
 const API_URL = "https://matelogicbd.elmatelogic.workers.dev/";
+const DAILY_CACHE_KEY = "matelogic_daily_cache_v1";
 
 let DAILY_GAME = null;
 let tokens = [];
@@ -10,6 +11,7 @@ let gameState = { solutions: [], score: 0 };
 let CURRENT_CHALLENGE_ID = "";
 let countdownInterval = null;
 let eventsInitialized = false;
+let isFetchingDaily = false;
 let assistMode = localStorage.getItem('matelogic_assist') === 'true';
 let CACHED_LOGO_LIGHT = null;
 let CACHED_LOGO_DARK = null;
@@ -46,6 +48,26 @@ function preloadShareAssets() {
 function getCurrentMadridDateShort() {
   const [y, m, d] = LOCAL_DATE_FORMATTER.format(new Date()).split('-');
   return `${d}/${m}/${y.slice(-2)}`;
+}
+
+function saveDailyGameCache(data) {
+  try {
+    if (data && data.num && data.target && Array.isArray(data.outer)) {
+      localStorage.setItem(DAILY_CACHE_KEY, JSON.stringify(data));
+    }
+  } catch (e) {}
+}
+
+function loadDailyGameCache() {
+  try {
+    const raw = localStorage.getItem(DAILY_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.num && parsed.target && Array.isArray(parsed.outer)) {
+      return parsed;
+    }
+  } catch (e) {}
+  return null;
 }
 
 function saveTokensSession() {
@@ -101,8 +123,8 @@ function updateThemeUI(selectedTheme) {
     light: document.getElementById('theme-btn-light'),
     dark: document.getElementById('theme-btn-dark')
   };
-  const activeClass = "px-2.5 py-1 rounded-lg text-[11px] transition-all bg-brand-red text-white font-bold shadow-xs";
-  const inactiveClass = "px-2.5 py-1 rounded-lg text-[11px] transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white";
+  const activeClass = "px-2.5 py-1 rounded-lg text-[11px] bg-brand-red text-white font-bold shadow-xs";
+  const inactiveClass = "px-2.5 py-1 rounded-lg text-[11px] text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white";
   Object.keys(btns).forEach(key => {
     if (!btns[key]) return;
     if (key === selectedTheme) btns[key].className = activeClass;
@@ -126,8 +148,8 @@ function setAssistMode(state) {
   localStorage.setItem('matelogic_assist', state);
   const btnOn = document.getElementById('assist-btn-on');
   const btnOff = document.getElementById('assist-btn-off');
-  const activeClass = "px-2.5 py-1 rounded-lg text-[11px] transition-all bg-brand-red text-white font-bold shadow-xs";
-  const inactiveClass = "px-2.5 py-1 rounded-lg text-[11px] transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white";
+  const activeClass = "px-2.5 py-1 rounded-lg text-[11px] bg-brand-red text-white font-bold shadow-xs";
+  const inactiveClass = "px-2.5 py-1 rounded-lg text-[11px] text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white";
   if (btnOn && btnOff) {
     btnOn.className = state ? activeClass : inactiveClass;
     btnOff.className = state ? inactiveClass : activeClass;
@@ -169,60 +191,93 @@ function printWorksheet() {
   window.print();
 }
 
-async function initUI() {
-  try {
-    preloadShareAssets();
-    const initialTheme = localStorage.getItem('matelogic_theme') || 'system';
-    updateThemeUI(initialTheme);
-    setAssistMode(assistMode);
+function applyDailyGameData(gameData, preserveActiveTokens = false) {
+  DAILY_GAME = gameData;
+  const newChallengeId = `matelogic_d${DAILY_GAME.num}_t${DAILY_GAME.target}`;
+  const isNewDay = CURRENT_CHALLENGE_ID && CURRENT_CHALLENGE_ID !== newChallengeId;
 
-    const res = await fetch(`${API_URL}api/repte?t=${Date.now()}`, { cache: 'no-store' });
-    DAILY_GAME = await res.json();
-    const newChallengeId = `matelogic_d${DAILY_GAME.num}_t${DAILY_GAME.target}`;
-    if (CURRENT_CHALLENGE_ID && CURRENT_CHALLENGE_ID !== newChallengeId) {
-      lastSubmittedTokens = [];
-      clearTokensSession();
-    }
-    CURRENT_CHALLENGE_ID = newChallengeId;
-    cleanOldProgress(DAILY_GAME.num);
+  if (isNewDay) {
+    lastSubmittedTokens = [];
+    clearTokensSession();
+    preserveActiveTokens = false;
+  }
+
+  CURRENT_CHALLENGE_ID = newChallengeId;
+  cleanOldProgress(DAILY_GAME.num);
+
+  if (!preserveActiveTokens || outerPositions.length !== 6) {
     outerPositions = [...DAILY_GAME.outer];
+  }
+
+  if (!preserveActiveTokens) {
     tokens = [];
     cursorIndex = 0;
     loadTokensSession();
-    syncUsedNumbers();
+  }
+  syncUsedNumbers();
 
-    document.getElementById('challenge-day-label').innerText = `Repte ${DAILY_GAME.num}`;
-    document.getElementById('challenge-date-label').innerText = DAILY_GAME.data;
-    document.getElementById('target-value').innerText = DAILY_GAME.target;
-    document.getElementById('center-val').innerText = DAILY_GAME.center;
+  document.getElementById('challenge-day-label').innerText = `Repte ${DAILY_GAME.num}`;
+  document.getElementById('challenge-date-label').innerText = DAILY_GAME.data;
+  document.getElementById('target-value').innerText = DAILY_GAME.target;
+  document.getElementById('center-val').innerText = DAILY_GAME.center;
 
-    const infoTarget = document.getElementById('info-target-val');
-    if (infoTarget) infoTarget.innerText = DAILY_GAME.target;
-    const infoCenter = document.getElementById('info-center-val');
-    if (infoCenter) infoCenter.innerText = DAILY_GAME.center;
+  const infoTarget = document.getElementById('info-target-val');
+  if (infoTarget) infoTarget.innerText = DAILY_GAME.target;
+  const infoCenter = document.getElementById('info-center-val');
+  if (infoCenter) infoCenter.innerText = DAILY_GAME.center;
 
-    const hContainer = document.getElementById('honeycomb-container');
-    if (hContainer) hContainer.classList.remove('opacity-60');
+  const hContainer = document.getElementById('honeycomb-container');
+  if (hContainer) hContainer.classList.remove('opacity-60');
 
-    renderOuterHexagons();
-    loadSavedProgress();
-    updateScoreboard();
-    updateDisplay();
-    updatePrintableSheet();
+  renderOuterHexagons();
+  loadSavedProgress();
+  updateScoreboard();
+  updateDisplay();
+  updatePrintableSheet();
+}
 
-    if (!eventsInitialized) {
-      setupDeleteEvents();
-      setupDisplaySwipeEvents();
-      setupBackdropCloseEvents();
-      eventsInitialized = true;
+async function initUI() {
+  const initialTheme = localStorage.getItem('matelogic_theme') || 'system';
+  updateThemeUI(initialTheme);
+  setAssistMode(assistMode);
+
+  if (!eventsInitialized) {
+    setupDeleteEvents();
+    setupDisplaySwipeEvents();
+    setupBackdropCloseEvents();
+    eventsInitialized = true;
+  }
+
+  const cachedGame = loadDailyGameCache();
+  if (cachedGame) {
+    applyDailyGameData(cachedGame, false);
+  }
+
+  if (isFetchingDaily) return;
+  isFetchingDaily = true;
+
+  try {
+    const res = await fetch(`${API_URL}api/repte?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) throw new Error('Network error');
+    const freshData = await res.json();
+    saveDailyGameCache(freshData);
+
+    const freshId = `matelogic_d${freshData.num}_t${freshData.target}`;
+    const hasChanged = !DAILY_GAME || CURRENT_CHALLENGE_ID !== freshId || DAILY_GAME.total !== freshData.total;
+    if (hasChanged) {
+      applyDailyGameData(freshData, CURRENT_CHALLENGE_ID === freshId);
     }
   } catch (err) {
-    showToast("Error de connexió carregant el repte", "error");
+    if (!DAILY_GAME) {
+      showToast("Error de connexió carregant el repte", "error");
+    }
+  } finally {
+    isFetchingDaily = false;
   }
 }
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && DAILY_GAME && (!window.duelState || !window.duelState.active)) {
+  if (document.visibilityState === 'visible' && DAILY_GAME && (!window.duelState || !window.duelState.active) && (!window.extraModeState || !window.extraModeState.active)) {
     if (DAILY_GAME.data !== getCurrentMadridDateShort()) initUI();
   }
 });
@@ -383,11 +438,11 @@ function updateDisplay() {
   const totalChars = tokens.reduce((acc, t) => acc + t.display.length, 0) + tokens.length + pendents;
   
   if (totalChars > 16) {
-    container.className = "flex items-center min-w-full text-base sm:text-lg transition-all";
+    container.className = "flex items-center min-w-full text-base sm:text-lg";
   } else if (totalChars > 11) {
-    container.className = "flex items-center min-w-full text-lg sm:text-xl transition-all";
+    container.className = "flex items-center min-w-full text-lg sm:text-xl";
   } else {
-    container.className = "flex items-center min-w-full text-2xl sm:text-3xl transition-all";
+    container.className = "flex items-center min-w-full text-2xl sm:text-3xl";
   }
   
   const cursorSpan = document.createElement('span');
@@ -400,7 +455,7 @@ function updateDisplay() {
       const t = tokens[i];
       const span = document.createElement('span');
       span.innerText = t.display;
-      let baseClass = "px-1 py-0.5 rounded cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700/60 transition-colors ";
+      let baseClass = "px-1 py-0.5 rounded cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700/60 ";
       if (['+', '−', '×', '÷'].includes(t.display)) {
         baseClass += "text-slate-400 font-medium mx-0.5";
       } else if (t.display === '(' || t.display === ')') {
@@ -420,7 +475,7 @@ function updateDisplay() {
     const ghostSpan = document.createElement('span');
     ghostSpan.innerText = ')'.repeat(pendents);
     ghostSpan.title = "Toca per tancar el parèntesi";
-    ghostSpan.className = "px-1 py-0.5 text-brand-blue/50 dark:text-brand-blue/40 font-black cursor-pointer hover:text-brand-blue transition-colors select-none";
+    ghostSpan.className = "px-1 py-0.5 text-brand-blue/50 dark:text-brand-blue/40 font-black cursor-pointer hover:text-brand-blue select-none";
     ghostSpan.onclick = (e) => { e.stopPropagation(); setCursorPosition(tokens.length); appendChar(')'); };
     container.appendChild(ghostSpan);
   }
@@ -437,10 +492,10 @@ function updateDisplay() {
 
   updateRecallButton();
   saveTokensSession();
-  setTimeout(() => {
+  requestAnimationFrame(() => {
     const cEl = document.getElementById('display-cursor-el');
-    if (cEl) cEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
-  }, 10);
+    if (cEl) cEl.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'nearest' });
+  });
 }
 
 function setCursorPosition(newPos) {
@@ -548,6 +603,7 @@ function handleHexClick(index) {
 }
 
 function handleHexCenterClick() {
+  if (!DAILY_GAME) return;
   const val = DAILY_GAME.center;
   if (usedNumbers.has(val)) return;
   const prevToken = cursorIndex > 0 ? tokens[cursorIndex - 1] : null;
@@ -879,25 +935,25 @@ function updateScoreboard() {
 
   if (isEuler) {
     if (rankBar) {
-      rankBar.classList.remove('from-brand-red', 'to-rose-400', 'shadow-[0_0_8px_rgba(230,57,70,0.6)]');
-      rankBar.classList.add('from-amber-400', 'to-yellow-400', 'shadow-[0_0_12px_rgba(251,191,36,0.8)]');
+      rankBar.classList.remove('from-brand-red', 'to-rose-400');
+      rankBar.classList.add('from-amber-400', 'to-yellow-400');
     }
     if (rankKnob) {
       rankKnob.classList.remove('bg-slate-800', 'dark:bg-white', 'border-white', 'dark:border-slate-800');
-      rankKnob.classList.add('bg-amber-400', 'border-amber-200', 'shadow-[0_0_10px_rgba(251,191,36,0.8)]');
+      rankKnob.classList.add('bg-amber-400', 'border-amber-200');
     }
   } else {
     if (rankBar) {
-      rankBar.classList.add('from-brand-red', 'to-rose-400', 'shadow-[0_0_8px_rgba(230,57,70,0.6)]');
-      rankBar.classList.remove('from-amber-400', 'to-yellow-400', 'shadow-[0_0_12px_rgba(251,191,36,0.8)]');
+      rankBar.classList.add('from-brand-red', 'to-rose-400');
+      rankBar.classList.remove('from-amber-400', 'to-yellow-400');
     }
     if (rankKnob) {
       rankKnob.classList.add('bg-slate-800', 'dark:bg-white', 'border-white', 'dark:border-slate-800');
-      rankKnob.classList.remove('bg-amber-400', 'border-amber-200', 'shadow-[0_0_10px_rgba(251,191,36,0.8)]');
+      rankKnob.classList.remove('bg-amber-400', 'border-amber-200');
     }
   }
 
-  const baseBoxClasses = "group flex flex-col items-center justify-center px-1 rounded-xl transition-all cursor-pointer select-none active:scale-95";
+  const baseBoxClasses = "group flex flex-col items-center justify-center px-1 rounded-xl transition-transform cursor-pointer select-none active:scale-95";
   let rangText = "Principiant";
   let hintText = "";
 
@@ -970,12 +1026,14 @@ function updateScoreboard() {
     if (gameState.solutions.length === 0) {
       listContainer.innerHTML = '<p class="text-center text-slate-500 dark:text-slate-400 py-3 text-xs">Encara no has trobat cap solució avui.</p>';
     } else {
+      const frag = document.createDocumentFragment();
       gameState.solutions.slice().reverse().forEach((sol) => {
         const item = document.createElement('div');
         item.className = "p-2 bg-slate-50 dark:bg-slate-700/50 rounded-lg text-xs font-mono flex justify-between items-center";
         item.innerHTML = `<span>${sol.expression} = ${DAILY_GAME ? DAILY_GAME.target : ''} ${sol.esTuti ? '🌟' : ''}</span><span class="text-brand-red font-bold">+${sol.points}</span>`;
-        listContainer.appendChild(item);
+        frag.appendChild(item);
       });
+      listContainer.appendChild(frag);
     }
   }
 }
@@ -999,13 +1057,15 @@ function renderYesterday(data) {
   if (solucions.length === 0) {
     list.innerHTML = '<p class="text-center text-slate-500 dark:text-slate-400 py-4">No hi ha solucions registrades per ahir.</p>';
   } else {
+    const frag = document.createDocumentFragment();
     solucions.forEach((expr, idx) => {
       const esTuti = tutisSet.has(expr);
       const item = document.createElement('div');
       item.className = esTuti ? "p-2 bg-amber-50/90 dark:bg-amber-950/35 rounded-lg border border-amber-300 dark:border-amber-800/70 flex justify-between items-center" : "p-2 bg-slate-50 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 flex justify-between items-center";
       item.innerHTML = `<span><span class="text-slate-400 text-[10px] mr-1">#${idx + 1}</span> ${expr} ${esTuti ? '🌟' : ''}</span> <strong>= ${data.target}</strong>`;
-      list.appendChild(item);
+      frag.appendChild(item);
     });
+    list.appendChild(frag);
   }
   openModal('yesterday-modal');
 }
