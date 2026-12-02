@@ -496,7 +496,11 @@ function triggerShakeExtraDisplay() {
 function updateExtraDisplay() {
   const extraClearBtn = document.getElementById('extra-clear-all-btn');
   if (extraClearBtn) {
-    extraClearBtn.disabled = extraModeState.tokens.length === 0;
+    if (extraModeState.mode !== 'invers' && extraModeState.tokens.length > 0) {
+      extraClearBtn.classList.remove('hidden');
+    } else {
+      extraClearBtn.classList.add('hidden');
+    }
   }
   if (extraModeState.mode === 'invers') return;
   const container = document.getElementById('extra-display-tokens');
@@ -744,11 +748,12 @@ function handleExtraDelete() {
 }
 
 function clearAllExtraTokens() {
-  if (!extraModeState.active || extraModeState.mode === 'invers') return;
+  if (!extraModeState.active || extraModeState.mode === 'invers' || extraModeState.tokens.length === 0) return;
   extraModeState.tokens = [];
   extraModeState.cursorIndex = 0;
   renderExtraHexagons();
   updateExtraDisplay();
+  showToast("Operació buidada", "warning");
 }
 
 function submitExtraTurn() {
