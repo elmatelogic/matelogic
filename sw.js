@@ -1,4 +1,4 @@
-const CACHE_NAME = 'matelogic-v4';
+const CACHE_NAME = 'matelogic-v14';
 
 const STATIC_ASSETS = [
   './',
@@ -10,9 +10,12 @@ const STATIC_ASSETS = [
   './img/og-image.png',
   './img/favicon.png',
   './img/icon-192.png',
+  './js/joc.js',
+  './js/duel-local.js',
+  './js/modes-extra.js',
   'https://cdn.tailwindcss.com',
   'https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js',
-  'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800;900&family=JetBrains+Mono:wght@600;700&display=swap'
+  'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap'
 ];
 
 self.addEventListener('install', (e) => {
@@ -123,21 +126,21 @@ self.addEventListener('fetch', (e) => {
 
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetchWithTimeout(req, 3500)
-        .then((networkRes) => {
-          if (networkRes && networkRes.status === 200) {
-            const clone = networkRes.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put('./index.html', clone);
-            });
-          }
-          return networkRes;
-        })
-        .catch(() => {
-          return caches.match('./index.html').then((cachedHtml) => {
-            return cachedHtml || caches.match('./');
-          });
-        })
+      caches.match('./index.html').then((cachedHtml) => {
+        const networkFetch = fetchWithTimeout(req, 4000)
+          .then((networkRes) => {
+            if (networkRes && networkRes.status === 200) {
+              const clone = networkRes.clone();
+              caches.open(CACHE_NAME).then((cache) => {
+                cache.put('./index.html', clone);
+              });
+            }
+            return networkRes;
+          })
+          .catch(() => cachedHtml || caches.match('./'));
+
+        return cachedHtml || networkFetch;
+      })
     );
     return;
   }
