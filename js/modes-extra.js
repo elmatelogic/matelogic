@@ -301,15 +301,20 @@ function configureExtraModeUI() {
 
   document.getElementById('extra-center-val').textContent = extraModeState.center;
 
+  const opFullNames = { '+': 'Sumar', '−': 'Restar', '×': 'Multiplicar', '÷': 'Dividir' };
   ['+', '−', '×', '÷'].forEach(op => {
     const btn = document.getElementById(`extra-op-${op}`);
     if (!btn) return;
     if (mode === 'prohibida' && op === extraModeState.forbiddenOp) {
       btn.disabled = true;
-      btn.className = "key-3d h-11 bg-red-50 dark:bg-red-950/40 border-2 border-red-300 dark:border-red-800 text-red-400 dark:text-red-500 font-mono font-bold text-xl rounded-xl flex items-center justify-center opacity-50 line-through cursor-not-allowed";
+      btn.setAttribute('aria-label', `${opFullNames[op]} (prohibit en aquest repte)`);
+      btn.className = "key-3d relative h-11 bg-red-50 dark:bg-red-950/50 border-2 border-red-300 dark:border-red-800 text-red-500 dark:text-red-400 font-mono font-bold text-xl rounded-xl flex items-center justify-center opacity-70 cursor-not-allowed";
+      btn.innerHTML = `<span class="line-through">${op}</span><span aria-hidden="true" class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-brand-red text-white text-[9px] font-black flex items-center justify-center shadow-xs">✕</span>`;
     } else {
       btn.disabled = false;
+      btn.setAttribute('aria-label', opFullNames[op]);
       btn.className = "key-3d h-11 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white font-mono font-bold text-xl rounded-xl flex items-center justify-center";
+      btn.textContent = op;
     }
   });
 
@@ -489,6 +494,10 @@ function triggerShakeExtraDisplay() {
 }
 
 function updateExtraDisplay() {
+  const extraClearBtn = document.getElementById('extra-clear-all-btn');
+  if (extraClearBtn) {
+    extraClearBtn.disabled = extraModeState.tokens.length === 0;
+  }
   if (extraModeState.mode === 'invers') return;
   const container = document.getElementById('extra-display-tokens');
   if (!container) return;
@@ -924,12 +933,40 @@ function initExtraModesEvents() {
     if (!extraModeState.active) return;
     if (['input', 'textarea'].includes(document.activeElement.tagName.toLowerCase())) return;
 
+    if (e.key === 'Escape') {
+      if (extraModeState.mode === 'invers' || extraModeState.tokens.length === 0) {
+        exitExtraMode();
+      } else {
+        clearAllExtraTokens();
+      }
+      return;
+    }
+
+    if (['+', '-', '*', '/', 'x', 'X', ':'].includes(e.key)) {
+      e.preventDefault();
+      const mapOp = { '+': '+', '-': '−', '*': '×', 'x': '×', 'X': '×', '/': '÷', ':': '÷' };
+      appendExtraChar(mapOp[e.key]);
+      return;
+    }
+
+    if (/^[1-9]$/.test(e.key)) {
+      e.preventDefault();
+      const val = parseInt(e.key, 10);
+      if (val === extraModeState.center) {
+        handleExtraHexCenterClick();
+      } else {
+        const idx = extraModeState.outer.findIndex(v => v === val && (extraModeState.mode === 'invers' || !extraModeState.usedNumbers.has(v)));
+        if (idx !== -1) handleExtraHexClick(idx);
+      }
+      return;
+    }
+
+    if (extraModeState.mode === 'invers') return;
+
     if (e.key === 'Backspace' || e.key === 'Delete') {
       e.preventDefault();
       if (e.repeat) clearAllExtraTokens();
       else handleExtraDelete();
-    } else if (e.key === 'Escape') {
-      clearAllExtraTokens();
     } else if (e.key === ' ') {
       e.preventDefault();
       shuffleExtraHexagons();
@@ -939,19 +976,8 @@ function initExtraModesEvents() {
       moveExtraCursor(1);
     } else if (e.key === 'Enter') {
       submitExtraTurn();
-    } else if (['+', '-', '*', '/'].includes(e.key)) {
-      const mapOp = { '+': '+', '-': '−', '*': '×', '/': '÷' };
-      appendExtraChar(mapOp[e.key]);
     } else if (e.key === '(' || e.key === ')') {
       appendExtraChar(e.key);
-    } else if (!isNaN(e.key) && e.key !== ' ') {
-      const val = parseInt(e.key, 10);
-      if (val === extraModeState.center) {
-        handleExtraHexCenterClick();
-      } else {
-        const idx = extraModeState.outer.findIndex(v => v === val && (extraModeState.mode === 'invers' || !extraModeState.usedNumbers.has(v)));
-        if (idx !== -1) handleExtraHexClick(idx);
-      }
     }
   });
 }
