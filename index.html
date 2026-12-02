@@ -2,7 +2,7 @@
 <html lang="ca" class="h-full">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Matelògic - El repte matemàtic diari en català</title>
   <meta name="description" content="Posa a prova la teva ment amb el Matelògic: el joc matemàtic diari en català basat en un rusc numèric. Troba les fórmules per assolir el nombre objectiu.">
   <meta name="keywords" content="matelògic, joc matemàtic, rusc matemàtic, xifres, joc diari català, paraulògic matemàtic, càlcul mental">
@@ -121,9 +121,21 @@
       background: rgba(255, 255, 255, 0.42);
       pointer-events: none;
     }
-    .hex-cell-red > span {
+    .hex-cell-red > span:first-child {
       position: relative;
       z-index: 2;
+    }
+    .hex-center-dot {
+      position: absolute;
+      bottom: 11px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 6px;
+      height: 6px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.9);
+      z-index: 3;
+      pointer-events: none;
     }
     .hex-cell-red::after {
       content: "";
@@ -321,8 +333,10 @@
   <main class="w-full max-w-md flex flex-col items-center justify-start px-4 pt-2.5 pb-4 gap-2">
     <div class="relative flex items-center justify-between w-full min-h-[26px] text-xs font-semibold tracking-wider text-slate-500 dark:text-slate-400 px-1">
       <div class="flex items-center gap-1.5 min-w-0 pr-2">
-        <button onclick="openYesterdayModal()" aria-label="Solucions d'ahir" title="Solucions del repte d'ahir" class="w-6 h-6 shrink-0 flex items-center justify-center rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-300/70 dark:hover:bg-slate-700 transition-transform active:scale-95">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+        <button onclick="openYesterdayModal()" aria-label="Solucions d'ahir" title="Solucions del repte d'ahir" class="w-11 h-11 -m-2.5 shrink-0 flex items-center justify-center rounded-full group active:scale-95 transition-transform">
+          <span class="w-6 h-6 flex items-center justify-center rounded-full bg-slate-200/75 dark:bg-slate-800 text-slate-600 dark:text-slate-300 group-hover:bg-slate-300/75 dark:group-hover:bg-slate-700 transition-colors">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+          </span>
         </button>
         <span id="challenge-day-label" class="truncate">Carregant repte...</span>
       </div>
@@ -396,7 +410,7 @@
         </div>
         <div id="rank-knob" class="absolute top-1/2 -translate-y-1/2 -ml-2.5 w-5 h-5 bg-slate-800 dark:bg-white border-[3px] border-white dark:border-slate-800 rounded-full shadow-md transition-all duration-300 ease-out z-30" style="left: 0%;"></div>
       </div>
-      <div class="w-full grid grid-cols-3 items-center text-[9px] sm:text-[10px] font-bold text-slate-400 dark:text-slate-500 select-none pointer-events-none px-0.5">
+      <div class="w-full grid grid-cols-3 items-center text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-slate-400 select-none pointer-events-none px-0.5">
         <span class="text-left truncate">Principiant</span>
         <span id="milestone-label-50" class="text-center truncate transition-colors">Mestre/a</span>
         <span id="milestone-label-100" class="text-right truncate transition-colors">Geni</span>
@@ -404,22 +418,31 @@
     </div>
 
     <div class="w-full relative flex items-center gap-1 mt-1">
-      <button onclick="moveCursor(-1)" aria-label="Moure cursor a l'esquerra" class="h-12 w-8 shrink-0 flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-white active:scale-95 transition-transform text-sm font-bold shadow-xs">
-        ‹
+      <button onclick="moveCursor(-1)" aria-label="Moure cursor a l'esquerra" class="h-12 w-11 -ml-1.5 shrink-0 flex items-center justify-center rounded-xl group active:scale-95 transition-transform">
+        <span class="h-12 w-8 flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white text-sm font-bold shadow-xs">‹</span>
       </button>
       
       <div class="grow relative min-w-0">
         <button id="recall-last-btn" onclick="recallLastExpression()" type="button" title="Recupera i edita l'última operació" aria-label="Recuperar l'última operació" class="hidden absolute -top-3 left-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-600 dark:text-slate-200 font-bold text-[10px] px-2.5 py-0.5 rounded-full shadow-xs border border-slate-200/90 dark:border-slate-600 transition-transform active:scale-95 z-20 flex items-center gap-1">
           <span>↺</span><span>Última</span>
         </button>
-        <div id="assist-result" class="hidden absolute -top-3 right-1.5 bg-brand-blue text-white font-black text-xs px-2.5 py-0.5 rounded-full shadow-sm border border-blue-400 dark:border-blue-500 pointer-events-none z-20"></div>
+        <div id="assist-result" aria-live="polite" class="hidden absolute -top-3 right-1.5 bg-brand-blue text-white font-black text-xs px-2.5 py-0.5 rounded-full shadow-sm border border-blue-400 dark:border-blue-500 pointer-events-none z-20"></div>
         <div id="display-container" onclick="handleDisplayClick(event)" ondblclick="handleDisplayDoubleClick()" class="display-scroll w-full h-14 bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 rounded-2xl px-3 flex items-center font-mono font-bold tracking-wider text-slate-800 dark:text-white shadow-inner overflow-x-auto whitespace-nowrap cursor-text select-none">
           <div id="display-tokens" class="flex items-center min-w-full justify-center"></div>
         </div>
       </div>
       
-      <button onclick="moveCursor(1)" aria-label="Moure cursor a la dreta" class="h-12 w-8 shrink-0 flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-white active:scale-95 transition-transform text-sm font-bold shadow-xs">
-        ›
+      <button onclick="moveCursor(1)" aria-label="Moure cursor a la dreta" class="h-12 w-11 -mx-1.5 shrink-0 flex items-center justify-center rounded-xl group active:scale-95 transition-transform">
+        <span class="h-12 w-8 flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white text-sm font-bold shadow-xs">›</span>
+      </button>
+
+      <button id="clear-all-btn" onclick="clearAllTokens()" type="button" disabled aria-label="Esborra tota l'operació" title="Esborra tota l'operació" class="h-12 w-11 -mr-1.5 shrink-0 flex items-center justify-center rounded-xl group active:scale-95 transition-transform disabled:opacity-40 disabled:pointer-events-none">
+        <span class="h-12 w-9 flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 group-hover:text-brand-red group-hover:border-red-200 dark:group-hover:border-red-800/60 shadow-xs transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 20H9l-5.293-5.293a1 1 0 010-1.414l9.586-9.586a2 2 0 012.828 0l4.172 4.172a2 2 0 010 2.828L12 19" />
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.5 11.5l5 5" />
+          </svg>
+        </span>
       </button>
     </div>
 
@@ -431,7 +454,7 @@
       <div class="hex-row hex-row-offset z-10">
         <button id="hex-2" onclick="handleHexClick(2)" aria-label="Xifra exterior 3" class="hex-cell hex-cell-blue w-20 h-20 text-white flex items-center justify-center font-mono text-3xl font-black">-</button>
         <button id="hex-center" onclick="handleHexCenterClick()" aria-label="Dígit central obligatori" class="hex-cell hex-cell-red w-20 h-20 text-white flex items-center justify-center font-mono text-3xl font-black">
-          <span id="center-val">-</span>
+          <span id="center-val">-</span><span class="hex-center-dot" aria-hidden="true"></span>
         </button>
         <button id="hex-3" onclick="handleHexClick(3)" aria-label="Xifra exterior 4" class="hex-cell hex-cell-blue w-20 h-20 text-white flex items-center justify-center font-mono text-3xl font-black">-</button>
       </div>
@@ -463,12 +486,12 @@
     </div>
   </main>
 
-  <div id="modes-hub-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-end sm:items-center justify-center sm:p-4">
-    <div class="bg-white dark:bg-slate-800 rounded-t-3xl sm:rounded-3xl max-w-md w-full p-5 pb-7 sm:pb-5 shadow-2xl flex flex-col gap-3 animate-pop border-t sm:border border-slate-200/80 dark:border-slate-700/80 max-h-[90dvh] overflow-y-auto display-scroll">
+  <div id="modes-hub-modal" role="dialog" aria-modal="true" aria-labelledby="modes-hub-title" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-end sm:items-center justify-center sm:p-4">
+    <div id="modes-hub-sheet" class="bg-white dark:bg-slate-800 rounded-t-3xl sm:rounded-3xl max-w-md w-full p-5 pb-7 sm:pb-5 shadow-2xl flex flex-col gap-3 animate-pop border-t sm:border border-slate-200/80 dark:border-slate-700/80 max-h-[90dvh] overflow-y-auto display-scroll transition-transform duration-200">
       <div class="w-10 h-1 bg-slate-300 dark:bg-slate-600 rounded-full mx-auto mb-1 sm:hidden"></div>
       <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/60 pb-2.5">
         <div>
-          <h3 class="text-lg font-black text-slate-900 dark:text-white leading-tight">Modes de joc</h3>
+          <h3 id="modes-hub-title" class="text-lg font-black text-slate-900 dark:text-white leading-tight">Modes de joc</h3>
           <p class="text-[11px] text-slate-500 dark:text-slate-400">Tria una modalitat per jugar o entrenar</p>
         </div>
         <button onclick="closeModal('modes-hub-modal')" aria-label="Tancar" class="w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 text-sm font-bold">✕</button>
@@ -484,7 +507,7 @@
           <span class="font-black text-sm text-slate-900 dark:text-white block">Duel local</span>
           <span class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug block mt-0.5">Dos equips per torns al mateix dispositiu. Resol l'objectiu sense repetir fórmules.</span>
         </div>
-        <span class="text-slate-400 group-hover:translate-x-0.5 transition-transform font-bold">›</span>
+        <span class="text-slate-500 dark:text-slate-400 group-hover:translate-x-0.5 transition-transform font-bold">›</span>
       </button>
 
       <button onclick="startExtraMode('encadenat')" class="group w-full text-left p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 hover:bg-sky-50/70 dark:hover:bg-sky-950/30 border border-slate-200/80 dark:border-slate-700/80 transition-transform active:scale-[0.98] flex items-center gap-3.5">
@@ -497,7 +520,7 @@
           <span class="font-black text-sm text-slate-900 dark:text-white block">Objectiu encadenat</span>
           <span class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug block mt-0.5">Supera 8 objectius creixents amb un rusc fix. Cada encert suma +12s al rellotge.</span>
         </div>
-        <span class="text-slate-400 group-hover:translate-x-0.5 transition-transform font-bold">›</span>
+        <span class="text-slate-500 dark:text-slate-400 group-hover:translate-x-0.5 transition-transform font-bold">›</span>
       </button>
 
       <button onclick="startExtraMode('prohibida')" class="group w-full text-left p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 hover:bg-red-50/70 dark:hover:bg-red-950/30 border border-slate-200/80 dark:border-slate-700/80 transition-transform active:scale-[0.98] flex items-center gap-3.5">
@@ -510,7 +533,7 @@
           <span class="font-black text-sm text-slate-900 dark:text-white block">Operació prohibida</span>
           <span class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug block mt-0.5">Arriba a la meta amb una de les operacions bàsiques bloquejada al teclat.</span>
         </div>
-        <span class="text-slate-400 group-hover:translate-x-0.5 transition-transform font-bold">›</span>
+        <span class="text-slate-500 dark:text-slate-400 group-hover:translate-x-0.5 transition-transform font-bold">›</span>
       </button>
 
       <button onclick="startExtraMode('invers')" class="group w-full text-left p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 hover:bg-amber-50/70 dark:hover:bg-amber-950/30 border border-slate-200/80 dark:border-slate-700/80 transition-transform active:scale-[0.98] flex items-center gap-3.5">
@@ -523,7 +546,7 @@
           <span class="font-black text-sm text-slate-900 dark:text-white block">Troba l'objectiu</span>
           <span class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug block mt-0.5">Deduïx quina xifra del rusc o signe matemàtic falta en 4 equacions resoltes.</span>
         </div>
-        <span class="text-slate-400 group-hover:translate-x-0.5 transition-transform font-bold">›</span>
+        <span class="text-slate-500 dark:text-slate-400 group-hover:translate-x-0.5 transition-transform font-bold">›</span>
       </button>
     </div>
   </div>
@@ -560,11 +583,23 @@
       </div>
 
       <div id="extra-standard-display-wrap" class="w-full relative flex items-center gap-1">
-        <button onclick="moveExtraCursor(-1)" aria-label="Cursor esquerra" class="h-12 w-8 shrink-0 flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 text-sm font-bold shadow-xs">‹</button>
+        <button onclick="moveExtraCursor(-1)" aria-label="Moure cursor a l'esquerra" class="h-12 w-11 -ml-1.5 shrink-0 flex items-center justify-center rounded-xl group active:scale-95 transition-transform">
+          <span class="h-12 w-8 flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-sm font-bold shadow-xs">‹</span>
+        </button>
         <div id="extra-display-container" onclick="handleExtraDisplayClick(event)" class="display-scroll grow h-14 bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 rounded-2xl px-3 flex items-center font-mono font-bold tracking-wider text-slate-800 dark:text-white shadow-inner overflow-x-auto whitespace-nowrap cursor-text select-none">
           <div id="extra-display-tokens" class="flex items-center min-w-full justify-center"></div>
         </div>
-        <button onclick="moveExtraCursor(1)" aria-label="Cursor dreta" class="h-12 w-8 shrink-0 flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 text-sm font-bold shadow-xs">›</button>
+        <button onclick="moveExtraCursor(1)" aria-label="Moure cursor a la dreta" class="h-12 w-11 -mx-1.5 shrink-0 flex items-center justify-center rounded-xl group active:scale-95 transition-transform">
+          <span class="h-12 w-8 flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-sm font-bold shadow-xs">›</span>
+        </button>
+        <button id="extra-clear-all-btn" onclick="clearAllExtraTokens()" type="button" disabled aria-label="Esborra tota l'operació" title="Esborra tota l'operació" class="h-12 w-11 -mr-1.5 shrink-0 flex items-center justify-center rounded-xl group active:scale-95 transition-transform disabled:opacity-40 disabled:pointer-events-none">
+          <span class="h-12 w-9 flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 group-hover:text-brand-red shadow-xs transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 20H9l-5.293-5.293a1 1 0 010-1.414l9.586-9.586a2 2 0 012.828 0l4.172 4.172a2 2 0 010 2.828L12 19" />
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.5 11.5l5 5" />
+            </svg>
+          </span>
+        </button>
       </div>
 
       <div class="honeycomb-grid mt-1 mb-1.5 select-none">
@@ -574,7 +609,7 @@
         </div>
         <div class="hex-row hex-row-offset z-10">
           <button id="extra-hex-2" onclick="handleExtraHexClick(2)" class="hex-cell hex-cell-blue w-20 h-20 text-white flex items-center justify-center font-mono text-3xl font-black">-</button>
-          <button id="extra-hex-center" onclick="handleExtraHexCenterClick()" class="hex-cell hex-cell-red w-20 h-20 text-white flex items-center justify-center font-mono text-3xl font-black"><span id="extra-center-val">-</span></button>
+          <button id="extra-hex-center" onclick="handleExtraHexCenterClick()" aria-label="Dígit central obligatori" class="hex-cell hex-cell-red w-20 h-20 text-white flex items-center justify-center font-mono text-3xl font-black"><span id="extra-center-val">-</span><span class="hex-center-dot" aria-hidden="true"></span></button>
           <button id="extra-hex-3" onclick="handleExtraHexClick(3)" class="hex-cell hex-cell-blue w-20 h-20 text-white flex items-center justify-center font-mono text-3xl font-black">-</button>
         </div>
         <div class="hex-row">
@@ -606,7 +641,7 @@
     </div>
   </div>
 
-  <div id="extra-result-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-center justify-center p-4">
+  <div id="extra-result-modal" role="dialog" aria-modal="true" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl flex flex-col gap-4 text-center animate-pop border border-slate-200/80 dark:border-slate-700/80">
       <div class="w-14 h-14 bg-red-50 dark:bg-red-950/40 border border-red-100 dark:border-red-900/50 rounded-2xl flex items-center justify-center mx-auto p-2.5 shadow-inner">
         <img src="./favicon.png?v=4" alt="Matelògic" decoding="async" class="w-full h-full object-contain">
@@ -628,12 +663,12 @@
       <div class="flex flex-col gap-2 mt-1">
         <button onclick="restartCurrentExtraMode()" class="key-3d w-full py-3 rounded-full bg-brand-red text-white font-bold text-sm shadow-md">Torna a jugar</button>
         <button onclick="closeModal('extra-result-modal'); openModesHub();" class="w-full py-2.5 rounded-full bg-slate-100 dark:bg-slate-700 font-bold text-xs text-slate-700 dark:text-slate-200">Tria un altre mode</button>
-        <button onclick="closeModal('extra-result-modal'); exitExtraMode();" class="text-xs text-slate-400 hover:underline mt-1">Tornar al repte diari</button>
+        <button onclick="closeModal('extra-result-modal'); exitExtraMode();" class="text-xs text-slate-500 dark:text-slate-400 hover:underline mt-1">Tornar al repte diari</button>
       </div>
     </div>
   </div>
 
-  <div id="duel-setup-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-center justify-center p-4">
+  <div id="duel-setup-modal" role="dialog" aria-modal="true" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-sm w-full p-5 shadow-2xl flex flex-col gap-4 animate-pop border border-slate-200/80 dark:border-slate-700/80">
       <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/60 pb-2.5">
         <div class="flex items-center gap-2">
@@ -644,7 +679,7 @@
           </div>
           <h3 class="text-lg font-black text-slate-900 dark:text-white">Duel local</h3>
         </div>
-        <button onclick="closeModal('duel-setup-modal')" aria-label="Tancar" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg font-bold">✕</button>
+        <button onclick="closeModal('duel-setup-modal')" aria-label="Tancar" class="text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg font-bold">✕</button>
       </div>
 
       <div id="duel-content-local" class="space-y-3 text-xs block">
@@ -673,7 +708,7 @@
         </div>
         <div class="flex flex-col gap-2 pt-1">
           <button onclick="startDuelGame()" class="key-3d w-full py-3 rounded-full bg-brand-red text-white font-bold text-sm shadow-md">Comença el duel</button>
-          <span class="text-[10px] text-slate-400 text-center">Les fórmules no es poden repetir.</span>
+          <span class="text-[10px] text-slate-500 dark:text-slate-400 text-center">Les fórmules no es poden repetir.</span>
         </div>
       </div>
     </div>
@@ -708,16 +743,16 @@
           </div>
           <div class="flex items-baseline justify-center sm:justify-start gap-1">
             <span id="duel-score-blau" class="text-2xl sm:text-3xl lg:text-4xl font-black font-mono text-slate-900 dark:text-white">0</span>
-            <span class="text-[10px] font-bold uppercase text-slate-400">punts</span>
+            <span class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">punts</span>
           </div>
         </div>
         <div class="mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-700/60">
-          <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+          <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
             <span>Solucions</span>
             <span id="duel-count-blau" class="font-mono text-slate-500 dark:text-slate-400">0</span>
           </div>
           <div id="duel-list-blau" class="max-h-24 sm:max-h-36 lg:max-h-64 overflow-y-auto pr-1 flex flex-col gap-1.5 font-mono text-[11px]">
-            <p class="text-slate-400 dark:text-slate-500 text-[11px] font-sans py-1">Cap operació resolta</p>
+            <p class="text-slate-500 dark:text-slate-400 text-[11px] font-sans py-1">Cap operació resolta</p>
           </div>
         </div>
       </div>
@@ -746,7 +781,9 @@
         </div>
         
         <div class="w-full relative flex items-center gap-1 mt-0.5">
-          <button onclick="moveDuelCursor(-1)" aria-label="Moure cursor a l'esquerra" class="h-12 w-8 shrink-0 flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-white active:scale-95 transition-transform text-sm font-bold shadow-xs">‹</button>
+          <button onclick="moveDuelCursor(-1)" aria-label="Moure cursor a l'esquerra" class="h-12 w-11 -ml-1.5 shrink-0 flex items-center justify-center rounded-xl group active:scale-95 transition-transform">
+            <span class="h-12 w-8 flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white text-sm font-bold shadow-xs">‹</span>
+          </button>
           
           <div class="grow relative min-w-0">
             <div id="duel-assist-result" class="hidden absolute -top-2.5 right-1.5 bg-brand-blue text-white font-black text-xs px-2.5 py-0.5 rounded-full shadow-sm border border-blue-400 dark:border-blue-500 pointer-events-none z-20"></div>
@@ -755,7 +792,9 @@
             </div>
           </div>
 
-          <button onclick="moveDuelCursor(1)" aria-label="Moure cursor a la dreta" class="h-12 w-8 shrink-0 flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-white active:scale-95 transition-transform text-sm font-bold shadow-xs">›</button>
+          <button onclick="moveDuelCursor(1)" aria-label="Moure cursor a la dreta" class="h-12 w-11 -mr-1.5 shrink-0 flex items-center justify-center rounded-xl group active:scale-95 transition-transform">
+            <span class="h-12 w-8 flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white text-sm font-bold shadow-xs">›</span>
+          </button>
         </div>
 
         <div class="honeycomb-grid my-1.5 select-none">
@@ -765,7 +804,7 @@
           </div>
           <div class="hex-row hex-row-offset z-10">
             <button id="duel-hex-2" onclick="handleDuelHexClick(2)" class="hex-cell hex-cell-blue w-20 h-20 text-white flex items-center justify-center font-mono text-3xl font-black">-</button>
-            <button id="duel-hex-center" onclick="handleDuelHexCenterClick()" class="hex-cell hex-cell-red w-20 h-20 text-white flex items-center justify-center font-mono text-3xl font-black"><span id="duel-center-val">-</span></button>
+            <button id="duel-hex-center" onclick="handleDuelHexCenterClick()" aria-label="Dígit central obligatori" class="hex-cell hex-cell-red w-20 h-20 text-white flex items-center justify-center font-mono text-3xl font-black"><span id="duel-center-val">-</span><span class="hex-center-dot" aria-hidden="true"></span></button>
             <button id="duel-hex-3" onclick="handleDuelHexClick(3)" class="hex-cell hex-cell-blue w-20 h-20 text-white flex items-center justify-center font-mono text-3xl font-black">-</button>
           </div>
           <div class="hex-row">
@@ -791,7 +830,7 @@
           <button onclick="duelPassTurn()" aria-label="Passar el torn" class="key-3d h-12 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs sm:text-sm rounded-full active:scale-95 transition-transform">Passa</button>
           <button onclick="submitDuelTurn()" aria-label="Introdueix l'operació" class="key-3d h-12 bg-brand-red text-white font-bold text-xs sm:text-sm rounded-full shadow-md">Introdueix</button>
         </div>
-        <p class="text-[11px] text-slate-400 dark:text-slate-500 text-center mt-1">Les fórmules no es poden repetir.</p>
+        <p class="text-[11px] text-slate-500 dark:text-slate-400 text-center mt-1">Les fórmules no es poden repetir.</p>
       </div>
       
       <div id="duel-box-vermell" class="col-span-1 lg:col-span-3 order-2 lg:order-3 bg-white dark:bg-slate-800 border-2 border-slate-200/90 dark:border-slate-700/80 rounded-2xl p-3 sm:p-4 shadow-sm flex flex-col justify-between">
@@ -805,23 +844,23 @@
           </div>
           <div class="flex items-baseline justify-center sm:justify-start gap-1">
             <span id="duel-score-vermell" class="text-2xl sm:text-3xl lg:text-4xl font-black font-mono text-slate-900 dark:text-white">0</span>
-            <span class="text-[10px] font-bold uppercase text-slate-400">punts</span>
+            <span class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">punts</span>
           </div>
         </div>
         <div class="mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-700/60">
-          <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+          <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
             <span>Solucions</span>
             <span id="duel-count-vermell" class="font-mono text-slate-500 dark:text-slate-400">0</span>
           </div>
           <div id="duel-list-vermell" class="max-h-24 sm:max-h-36 lg:max-h-64 overflow-y-auto pr-1 flex flex-col gap-1.5 font-mono text-[11px]">
-            <p class="text-slate-400 dark:text-slate-500 text-[11px] font-sans py-1">Cap operació resolta</p>
+            <p class="text-slate-500 dark:text-slate-400 text-[11px] font-sans py-1">Cap operació resolta</p>
           </div>
         </div>
       </div>
     </div>
   </div>
 
-  <div id="duel-winner-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-center justify-center p-4">
+  <div id="duel-winner-modal" role="dialog" aria-modal="true" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl flex flex-col gap-4 text-center animate-pop border border-slate-200/80 dark:border-slate-700/80">
       <div class="w-14 h-14 bg-red-50 dark:bg-red-950/40 border border-red-100 dark:border-red-900/50 rounded-2xl flex items-center justify-center mx-auto p-2.5 shadow-inner">
         <img src="./favicon.png?v=4" alt="Matelògic" decoding="async" class="w-full h-full object-contain">
@@ -843,12 +882,12 @@
       <div class="flex flex-col gap-2 mt-1">
         <button onclick="startDuelGame()" class="key-3d w-full py-3 rounded-full bg-brand-red text-white font-bold text-sm shadow-md">Torna a jugar</button>
         <button onclick="closeModal('duel-winner-modal'); openDuelSetup();" class="w-full py-2.5 rounded-full bg-slate-100 dark:bg-slate-700 font-bold text-xs text-slate-700 dark:text-slate-200">Canvia la configuració</button>
-        <button onclick="closeModal('duel-winner-modal'); exitDuel();" class="text-xs text-slate-400 hover:underline mt-1">Tornar al joc individual</button>
+        <button onclick="closeModal('duel-winner-modal'); exitDuel();" class="text-xs text-slate-500 dark:text-slate-400 hover:underline mt-1">Tornar al joc individual</button>
       </div>
     </div>
   </div>
 
-  <div id="info-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-center justify-center p-3 sm:p-4">
+  <div id="info-modal" role="dialog" aria-modal="true" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-center justify-center p-3 sm:p-4">
     <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-sm w-full shadow-2xl flex flex-col max-h-[92vh] overflow-hidden animate-pop border border-slate-200/80 dark:border-slate-700/80">
       
       <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/60 p-4 sm:p-5 shrink-0 bg-white dark:bg-slate-800 z-10">
@@ -859,7 +898,7 @@
       <div class="overflow-y-auto p-4 sm:p-5 space-y-6 display-scroll">
         
         <div class="space-y-3">
-          <h4 class="text-[10px] font-extrabold uppercase tracking-widest text-slate-400 pl-1">Configuració</h4>
+          <h4 class="text-[10px] font-extrabold uppercase tracking-widest text-slate-500 dark:text-slate-400 pl-1">Configuració</h4>
           
           <div class="bg-slate-50 dark:bg-slate-900/50 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80">
             <div class="flex items-center justify-between mb-2">
@@ -886,7 +925,7 @@
         </div>
 
         <div class="space-y-3">
-          <h4 class="text-[10px] font-extrabold uppercase tracking-widest text-slate-400 pl-1">Com s'hi juga</h4>
+          <h4 class="text-[10px] font-extrabold uppercase tracking-widest text-slate-500 dark:text-slate-400 pl-1">Com s'hi juga</h4>
           
           <div class="space-y-2.5">
             <div class="bg-slate-50 dark:bg-slate-900/50 p-3 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex gap-3.5 items-center">
@@ -942,7 +981,7 @@
       <div class="border-t border-slate-100 dark:border-slate-700/60 p-4 sm:p-5 shrink-0 bg-slate-50/80 dark:bg-slate-900/80 flex flex-col items-center gap-3 z-10">
          <button onclick="closeModal('info-modal')" class="w-full py-3.5 rounded-xl bg-brand-red text-white font-bold text-sm shadow-lg active:scale-[0.98] transition-transform">Desa i continua jugant</button>
          <div class="flex flex-col items-center gap-0.5 mt-1">
-           <span class="text-[9px] font-bold uppercase tracking-widest text-slate-400">Projecte sense ànim de lucre</span>
+           <span class="text-[9px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">Projecte sense ànim de lucre</span>
            <a href="mailto:hola@matelogic.cat" class="text-[11px] text-slate-500 dark:text-slate-400 hover:text-brand-red font-bold transition-colors">hola@matelogic.cat</a>
          </div>
       </div>
@@ -950,11 +989,11 @@
     </div>
   </div>
 
-  <div id="solutions-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-center justify-center p-4">
+  <div id="solutions-modal" role="dialog" aria-modal="true" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl flex flex-col gap-4 max-h-[85vh] animate-pop">
       <div class="flex items-center justify-between">
         <h3 class="text-lg font-black text-slate-900 dark:text-white">Solucions descobertes</h3>
-        <button onclick="closeModal('solutions-modal')" aria-label="Tancar finestra de solucions" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg font-bold">✕</button>
+        <button onclick="closeModal('solutions-modal')" aria-label="Tancar finestra de solucions" class="text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg font-bold">✕</button>
       </div>
       <div id="solutions-target-hint" class="bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-700/80 p-2.5 rounded-xl text-xs text-slate-600 dark:text-slate-300">Carregant estat...</div>
       <div id="solutions-list-container" class="overflow-y-auto max-h-60 pr-1 flex flex-col gap-2"></div>
@@ -962,11 +1001,11 @@
     </div>
   </div>
 
-  <div id="yesterday-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-center justify-center p-4">
+  <div id="yesterday-modal" role="dialog" aria-modal="true" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl flex flex-col gap-4 max-h-[85vh] animate-pop">
       <div class="flex items-center justify-between">
         <h3 class="text-lg font-black text-slate-900 dark:text-white">Solucions d'ahir</h3>
-        <button onclick="closeModal('yesterday-modal')" aria-label="Tancar finestra d'ahir" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg font-bold">✕</button>
+        <button onclick="closeModal('yesterday-modal')" aria-label="Tancar finestra d'ahir" class="text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg font-bold">✕</button>
       </div>
       <div class="bg-slate-50 dark:bg-slate-900 p-2.5 rounded-xl flex justify-between text-xs font-mono border border-slate-200/70 dark:border-slate-700/70">
         <span>Objectiu: <strong id="yesterday-target">--</strong></span>
@@ -977,7 +1016,7 @@
     </div>
   </div>
 
-  <div id="share-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-center justify-center p-4">
+  <div id="share-modal" role="dialog" aria-modal="true" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-sm w-full p-5 shadow-2xl flex flex-col gap-3.5 text-center animate-pop max-h-[92vh] overflow-y-auto display-scroll border border-slate-200/80 dark:border-slate-700/80">
       <div class="flex items-center justify-between shrink-0">
         <h3 class="text-lg font-black text-slate-900 dark:text-white">Comparteix el teu progrés</h3>
@@ -995,27 +1034,27 @@
 
         <div class="grid grid-cols-3 gap-2 text-center bg-white dark:bg-slate-800/80 rounded-xl p-2.5 border border-slate-200/80 dark:border-slate-700/60 shadow-2xs">
           <div>
-            <span class="text-[9px] uppercase tracking-wider text-slate-400 font-bold block">Objectiu</span>
+            <span class="text-[9px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold block">Objectiu</span>
             <span id="share-modal-target" class="font-mono font-black text-xl text-slate-900 dark:text-white">0</span>
           </div>
           <div class="border-x border-slate-100 dark:border-slate-700/60">
-            <span class="text-[9px] uppercase tracking-wider text-slate-400 font-bold block">Solucions</span>
-            <span class="font-mono font-black text-xl text-brand-red"><span id="share-modal-count">0</span><span class="text-xs text-slate-400">/<span id="share-modal-total">0</span>+</span></span>
+            <span class="text-[9px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold block">Solucions</span>
+            <span class="font-mono font-black text-xl text-brand-red"><span id="share-modal-count">0</span><span class="text-xs text-slate-500 dark:text-slate-400">/<span id="share-modal-total">0</span>+</span></span>
           </div>
           <div>
-            <span class="text-[9px] uppercase tracking-wider text-slate-400 font-bold block">Punts</span>
+            <span class="text-[9px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold block">Punts</span>
             <span id="share-modal-score" class="font-mono font-black text-xl text-slate-900 dark:text-amber-400">0</span>
           </div>
         </div>
 
         <div class="flex items-center justify-between px-1">
           <div>
-            <span class="text-[9px] uppercase tracking-wider text-slate-400 font-bold block">Rang actual</span>
+            <span class="text-[9px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold block">Rang actual</span>
             <span id="share-modal-rank" class="font-extrabold text-base text-brand-red dark:text-rose-400">Principiant</span>
           </div>
           <div class="text-right">
-            <span class="text-[9px] uppercase tracking-wider text-slate-400 font-bold block">Tutis</span>
-            <span id="share-modal-tutis" class="font-mono font-black text-sm text-slate-400">☆ 0</span>
+            <span class="text-[9px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold block">Tutis</span>
+            <span id="share-modal-tutis" class="font-mono font-black text-sm text-slate-500 dark:text-slate-400">☆ 0</span>
           </div>
         </div>
 
@@ -1023,7 +1062,7 @@
           <div id="share-card-bar" class="h-full bg-gradient-to-r from-brand-red to-rose-400 rounded-full transition-all duration-300" style="width: 0%;"></div>
         </div>
 
-        <div class="flex justify-between items-center text-[9.5px] text-slate-400 pt-0.5">
+        <div class="flex justify-between items-center text-[9.5px] text-slate-500 dark:text-slate-400 pt-0.5">
           <span id="share-modal-date" class="font-mono">--/--/----</span>
           <span class="font-bold text-slate-500 dark:text-slate-300">www.matelogic.cat</span>
         </div>
