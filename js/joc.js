@@ -451,11 +451,11 @@ function updateDisplay() {
   const totalChars = tokens.reduce((acc, t) => acc + t.display.length, 0) + tokens.length + pendents;
   
   if (totalChars > 16) {
-    container.className = "flex items-center min-w-full text-base sm:text-lg";
+    container.className = "flex items-center min-w-full justify-center text-base sm:text-lg";
   } else if (totalChars > 11) {
-    container.className = "flex items-center min-w-full text-lg sm:text-xl";
+    container.className = "flex items-center min-w-full justify-center text-lg sm:text-xl";
   } else {
-    container.className = "flex items-center min-w-full text-2xl sm:text-3xl";
+    container.className = "flex items-center min-w-full justify-center text-2xl sm:text-3xl";
   }
   
   const cursorSpan = document.createElement('span');
