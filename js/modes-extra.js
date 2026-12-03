@@ -403,7 +403,7 @@ function configureExtraModeUI() {
   if (delBtn) {
     delBtn.classList.toggle('hidden', isInvers);
   }
-  const parenBtns = document.querySelectorAll('#extra-mode-screen button[onclick="appendExtraChar('(')"], #extra-mode-screen button[onclick="appendExtraChar(')')"]');
+  const parenBtns = document.querySelectorAll(`#extra-mode-screen button[onclick="appendExtraChar('(')"], #extra-mode-screen button[onclick="appendExtraChar(')')"]`);
   parenBtns.forEach(btn => {
     btn.disabled = isInvers;
     btn.classList.toggle('opacity-30', isInvers);
