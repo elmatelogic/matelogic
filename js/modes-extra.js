@@ -655,6 +655,24 @@ function updateExtraDisplay() {
       container.appendChild(span);
     }
   }
+
+  if (pendents > 0 && extraModeState.tokens.length > 0) {
+    const ghostSpan = document.createElement('span');
+    ghostSpan.innerText = ')'.repeat(pendents);
+    ghostSpan.title = "Toca per tancar el parèntesi";
+    ghostSpan.className = "px-1 py-0.5 text-brand-blue/50 dark:text-brand-blue/40 font-black cursor-pointer hover:text-brand-blue transition-colors select-none";
+    ghostSpan.onclick = (e) => {
+      e.stopPropagation();
+      extraModeState.cursorIndex = extraModeState.tokens.length;
+      appendExtraChar(')');
+    };
+    container.appendChild(ghostSpan);
+  }
+
+  requestAnimationFrame(() => {
+    const cEl = document.getElementById('extra-display-cursor-el');
+    if (cEl) cEl.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'nearest' });
+  });
 }
 
 function handleExtraDisplayClick(e) {
@@ -721,7 +739,7 @@ function checkReverseAnswer(candidateStr, candidateType, usedDigitVal = null) {
 }
 
 function handleExtraHexClick(index) {
-  if (!extraModeState.active) return;
+  if (!extraModeState.active || extraModeState.locked) return;
   const val = extraModeState.outer[index];
 
   if (extraModeState.mode === 'invers') {
@@ -756,7 +774,7 @@ function handleExtraHexClick(index) {
 }
 
 function handleExtraHexCenterClick() {
-  if (!extraModeState.active) return;
+  if (!extraModeState.active || extraModeState.locked) return;
   const val = extraModeState.center;
 
   if (extraModeState.mode === 'invers') {
@@ -791,7 +809,7 @@ function handleExtraHexCenterClick() {
 }
 
 function appendExtraChar(char) {
-  if (!extraModeState.active) return;
+  if (!extraModeState.active || extraModeState.locked) return;
 
   if (extraModeState.mode === 'invers') {
     if (['+', '−', '×', '÷'].includes(char)) {
@@ -854,7 +872,7 @@ function appendExtraChar(char) {
 }
 
 function handleExtraDelete() {
-  if (!extraModeState.active || extraModeState.mode === 'invers' || extraModeState.cursorIndex === 0) return;
+  if (!extraModeState.active || extraModeState.locked || extraModeState.mode === 'invers' || extraModeState.cursorIndex === 0) return;
   const prevToken = extraModeState.tokens[extraModeState.cursorIndex - 1];
   const tokenAbans = extraModeState.cursorIndex > 1 ? extraModeState.tokens[extraModeState.cursorIndex - 2] : null;
   const tokenDespres = extraModeState.cursorIndex < extraModeState.tokens.length ? extraModeState.tokens[extraModeState.cursorIndex] : null;
@@ -878,7 +896,7 @@ function handleExtraDelete() {
 }
 
 function clearAllExtraTokens() {
-  if (!extraModeState.active || extraModeState.mode === 'invers' || extraModeState.tokens.length === 0) return;
+  if (!extraModeState.active || extraModeState.locked || extraModeState.mode === 'invers' || extraModeState.tokens.length === 0) return;
   extraModeState.tokens = [];
   extraModeState.cursorIndex = 0;
   renderExtraHexagons();
@@ -887,7 +905,7 @@ function clearAllExtraTokens() {
 }
 
 function submitExtraTurn() {
-  if (!extraModeState.active || extraModeState.mode === 'invers') return;
+  if (!extraModeState.active || extraModeState.locked || extraModeState.mode === 'invers') return;
   if (extraModeState.tokens.length === 0) {
     triggerShakeExtraDisplay();
     return showToast("Escriu una operació primer", "warning");
@@ -952,13 +970,17 @@ function submitExtraTurn() {
     if (extraModeState.mode === 'encadenat') {
       extraModeState.step++;
       if (extraModeState.step >= extraModeState.targets.length) {
+        extraModeState.locked = true;
         stopExtraModeTimer();
         extraModeState.score += extraModeState.timerSec * 2;
         if (typeof confetti === 'function') {
           try { confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } }); } catch (e) {}
         }
         showToast(`Cim assolit! +${punts} pts`, "success");
-        setTimeout(() => finishExtraMode(true), 450);
+        setTimeout(() => {
+          extraModeState.locked = false;
+          finishExtraMode(true);
+        }, 450);
       } else {
         addExtraSeconds(12);
         document.getElementById('extra-box1-val').textContent = extraModeState.targets[extraModeState.step];
@@ -970,8 +992,12 @@ function submitExtraTurn() {
       if (typeof confetti === 'function') {
         try { confetti({ particleCount: 80, spread: 65, origin: { y: 0.6 } }); } catch (e) {}
       }
+      extraModeState.locked = true;
       showToast(`Repte sense ${extraModeState.forbiddenOp} superat! +${punts} pts`, "success");
-      setTimeout(() => finishExtraMode(true), 450);
+      setTimeout(() => {
+        extraModeState.locked = false;
+        finishExtraMode(true);
+      }, 450);
     }
   } catch (err) {
     triggerShakeExtraDisplay();
@@ -982,6 +1008,7 @@ function submitExtraTurn() {
 function finishExtraMode(completed) {
   stopExtraModeTimer();
   extraModeState.active = false;
+  extraModeState.locked = false;
 
   const titleEl = document.getElementById('extra-result-title');
   const subEl = document.getElementById('extra-result-subtitle');
@@ -1094,6 +1121,7 @@ function restartCurrentExtraMode() {
 function exitExtraMode() {
   stopExtraModeTimer();
   extraModeState.active = false;
+  extraModeState.locked = false;
   document.getElementById('extra-mode-screen').classList.add('hidden');
   document.body.classList.remove('overflow-hidden');
 }
@@ -1130,7 +1158,7 @@ function initExtraModesEvents() {
       sLeft = displayEl.scrollLeft;
     }, { passive: true });
     displayEl.addEventListener('touchend', (e) => {
-      if (!extraModeState.active || e.changedTouches.length !== 1 || extraModeState.tokens.length === 0) return;
+      if (!extraModeState.active || extraModeState.locked || e.changedTouches.length !== 1 || extraModeState.tokens.length === 0) return;
       const dx = e.changedTouches[0].clientX - sx;
       const dy = e.changedTouches[0].clientY - sy;
       if (Math.abs(displayEl.scrollLeft - sLeft) <= 8 && dx < -48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
@@ -1141,8 +1169,14 @@ function initExtraModesEvents() {
   }
 
   window.addEventListener('keydown', (e) => {
-    if (!extraModeState.active) return;
+    if (!extraModeState.active || extraModeState.locked) return;
     if (['input', 'textarea'].includes(document.activeElement.tagName.toLowerCase())) return;
+
+    const modalObert = document.querySelector('[id$="-modal"]:not(.hidden)');
+    if (modalObert) {
+      if (e.key === 'Escape') closeModal(modalObert.id);
+      return;
+    }
 
     if (e.key === 'Escape') {
       if (extraModeState.mode === 'invers' || extraModeState.tokens.length === 0) {
