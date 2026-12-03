@@ -364,27 +364,34 @@ function updateDuelScoreboard() {
   const listB = document.getElementById('duel-list-blau');
   const listV = document.getElementById('duel-list-vermell');
 
-  if (duelState.blau.solutions.length === 0) {
-    listB.innerHTML = '<p class="text-slate-400 dark:text-slate-500 text-[11px] font-sans py-1">Cap operació resolta</p>';
-  } else {
-    listB.innerHTML = duelState.blau.solutions.slice().reverse().map(sol => `
-      <div class="p-1.5 bg-slate-50 dark:bg-slate-700/50 rounded-lg flex justify-between items-center gap-1">
-        <span class="truncate">${sol.expression} ${sol.esTuti ? '🌟' : ''}</span>
-        <span class="text-brand-blueDark dark:text-brand-blue font-bold shrink-0">+${sol.points}</span>
-      </div>
-    `).join('');
-  }
+  const renderTeamList = (container, solutions, ptsClass) => {
+    container.innerHTML = '';
+    if (solutions.length === 0) {
+      const p = document.createElement('p');
+      p.className = 'text-slate-400 dark:text-slate-500 text-[11px] font-sans py-1';
+      p.textContent = 'Cap operació resolta';
+      container.appendChild(p);
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    solutions.slice().reverse().forEach(sol => {
+      const row = document.createElement('div');
+      row.className = 'p-1.5 bg-slate-50 dark:bg-slate-700/50 rounded-lg flex justify-between items-center gap-1';
+      const exprSpan = document.createElement('span');
+      exprSpan.className = 'truncate';
+      exprSpan.textContent = `${sol.expression}${sol.esTuti ? ' 🌟' : ''}`;
+      const ptsSpan = document.createElement('span');
+      ptsSpan.className = `${ptsClass} font-bold shrink-0`;
+      ptsSpan.textContent = `+${sol.points}`;
+      row.appendChild(exprSpan);
+      row.appendChild(ptsSpan);
+      frag.appendChild(row);
+    });
+    container.appendChild(frag);
+  };
 
-  if (duelState.vermell.solutions.length === 0) {
-    listV.innerHTML = '<p class="text-slate-400 dark:text-slate-500 text-[11px] font-sans py-1">Cap operació resolta</p>';
-  } else {
-    listV.innerHTML = duelState.vermell.solutions.slice().reverse().map(sol => `
-      <div class="p-1.5 bg-slate-50 dark:bg-slate-700/50 rounded-lg flex justify-between items-center gap-1">
-        <span class="truncate">${sol.expression} ${sol.esTuti ? '🌟' : ''}</span>
-        <span class="text-brand-red font-bold shrink-0">+${sol.points}</span>
-      </div>
-    `).join('');
-  }
+  renderTeamList(listB, duelState.blau.solutions, 'text-brand-blueDark dark:text-brand-blue');
+  renderTeamList(listV, duelState.vermell.solutions, 'text-brand-red');
 }
 
 function renderDuelHexagons() {
