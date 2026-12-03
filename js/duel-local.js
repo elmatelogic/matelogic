@@ -4,6 +4,7 @@ let duelTurnDeadline = 0;
 
 let duelState = {
   active: false,
+  locked: false,
   game: null,
   outer: [],
   turn: 0,
@@ -84,6 +85,21 @@ function setDuelRondes(rondes) {
 }
 
 function generarRuscAleatoriLocal() {
+  if (typeof generateSolvableBoard === 'function') {
+    for (let attempt = 0; attempt < 15; attempt++) {
+      const board = generateSolvableBoard();
+      const goodTargets = board.solutions.filter(s => s.val >= 18 && s.val <= 150);
+      if (goodTargets.length >= 6) {
+        const pick = goodTargets[Math.floor(Math.random() * goodTargets.length)];
+        return {
+          target: pick.val,
+          center: board.center,
+          outer: [...board.outer]
+        };
+      }
+    }
+  }
+
   const TARGETS_DUEL = [
     18, 20, 21, 22, 23, 24, 25, 26, 27, 28,
     29, 30, 31, 32, 33, 34, 35, 36, 37, 38,
@@ -130,6 +146,7 @@ function startDuelGame() {
 
   duelState = {
     active: true,
+    locked: false,
     game: gameData,
     outer: [...gameData.outer],
     turn: 0,
@@ -196,6 +213,7 @@ function flashDuelUsedHexagons(usedValuesSet) {
 function startDuelTurn() {
   stopDuelTimer();
 
+  duelState.locked = false;
   duelState.tokens = [];
   duelState.cursorIndex = 0;
   duelState.usedNumbers.clear();
@@ -279,7 +297,7 @@ function advanceDuelTurn() {
 }
 
 function duelPassTurn() {
-  if (!duelState.active) return;
+  if (!duelState.active || duelState.locked) return;
   showToast("Torn passat", "warning");
   advanceDuelTurn();
 }
@@ -287,6 +305,7 @@ function duelPassTurn() {
 function finishDuelGame() {
   stopDuelTimer();
   duelState.active = false;
+  duelState.locked = false;
 
   const blau = duelState.blau.score;
   const vermell = duelState.vermell.score;
@@ -331,6 +350,7 @@ function exitDuelConfirm() {
 function exitDuel() {
   stopDuelTimer();
   duelState.active = false;
+  duelState.locked = false;
   document.getElementById('duel-screen').classList.add('hidden');
   document.body.classList.remove('overflow-hidden');
 }
@@ -415,6 +435,15 @@ function triggerShakeDuelDisplay() {
 }
 
 function updateDuelDisplay() {
+  const duelClearBtn = document.getElementById('duel-clear-all-btn');
+  if (duelClearBtn) {
+    if (duelState.tokens.length > 0) {
+      duelClearBtn.classList.remove('hidden');
+    } else {
+      duelClearBtn.classList.add('hidden');
+    }
+  }
+
   const container = document.getElementById('duel-display-tokens');
   container.innerHTML = '';
 
@@ -503,7 +532,7 @@ function handleDuelDisplayClick(e) {
 }
 
 function appendDuelChar(char) {
-  if (!duelState.active) return;
+  if (!duelState.active || duelState.locked) return;
   const prevToken = duelState.cursorIndex > 0 ? duelState.tokens[duelState.cursorIndex - 1] : null;
   const nextToken = duelState.cursorIndex < duelState.tokens.length ? duelState.tokens[duelState.cursorIndex] : null;
 
@@ -563,7 +592,7 @@ function appendDuelChar(char) {
 }
 
 function handleDuelHexClick(index) {
-  if (!duelState.active) return;
+  if (!duelState.active || duelState.locked) return;
   const val = duelState.outer[index];
   if (duelState.usedNumbers.has(val)) return;
 
@@ -594,7 +623,7 @@ function handleDuelHexClick(index) {
 }
 
 function handleDuelHexCenterClick() {
-  if (!duelState.active) return;
+  if (!duelState.active || duelState.locked) return;
   const val = duelState.game.center;
   if (duelState.usedNumbers.has(val)) return;
 
@@ -625,7 +654,7 @@ function handleDuelHexCenterClick() {
 }
 
 function handleDuelDelete() {
-  if (!duelState.active || duelState.cursorIndex === 0) return;
+  if (!duelState.active || duelState.locked || duelState.cursorIndex === 0) return;
 
   const prevToken = duelState.tokens[duelState.cursorIndex - 1];
   const tokenAbans = duelState.cursorIndex > 1 ? duelState.tokens[duelState.cursorIndex - 2] : null;
@@ -650,7 +679,7 @@ function handleDuelDelete() {
 }
 
 function clearAllDuelTokens() {
-  if (!duelState.active || duelState.tokens.length === 0) return;
+  if (!duelState.active || duelState.locked || duelState.tokens.length === 0) return;
   duelState.tokens = [];
   duelState.cursorIndex = 0;
   renderDuelHexagons();
@@ -709,7 +738,7 @@ function setupDuelDisplaySwipeEvents() {
   }, { passive: true });
 
   displayEl.addEventListener('touchend', (e) => {
-    if (!duelState.active || e.changedTouches.length !== 1 || duelState.tokens.length === 0) return;
+    if (!duelState.active || duelState.locked || e.changedTouches.length !== 1 || duelState.tokens.length === 0) return;
     const dx = e.changedTouches[0].clientX - touchStartX;
     const dy = e.changedTouches[0].clientY - touchStartY;
     const scrollMoved = Math.abs(displayEl.scrollLeft - startScrollLeft) > 8;
@@ -726,7 +755,7 @@ function setupDuelDisplaySwipeEvents() {
 function setupDuelKeyEvents() {
   window.addEventListener('keydown', (e) => {
     if (['input', 'textarea'].includes(document.activeElement.tagName.toLowerCase())) return;
-    if (!duelState.active) return;
+    if (!duelState.active || duelState.locked) return;
 
     if (e.key === 'Backspace' || e.key === 'Delete') {
       e.preventDefault();
@@ -956,7 +985,7 @@ function calcularExpressioLocal(expr) {
 }
 
 function submitDuelTurn() {
-  if (!duelState.active) return;
+  if (!duelState.active || duelState.locked) return;
   if (!duelState.tokens || duelState.tokens.length === 0) {
     triggerShakeDuelDisplay();
     return showToast("Escriu una operació primer", "warning");
@@ -1036,6 +1065,7 @@ function submitDuelTurn() {
       showToast(`Correcte! +${punts} pts`, "success");
     }
 
+    duelState.locked = true;
     stopDuelTimer();
     duelState.tokens = [];
     duelState.cursorIndex = 0;
