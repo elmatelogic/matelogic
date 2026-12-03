@@ -1062,7 +1062,7 @@ async function shareExtraChallenge() {
                `T'hi atreveixes? 👇\n${url}`;
   } else {
     shareMsg = `🧩 Matelògic · Troba l'objectiu #${seed}\n` +
-               `He resolt ${extraModeState.step}/${extraModeState.puzzles.length} equacions i he fet ${extraModeState.score} punts!\n\n` +
+               `He resolt ${extraModeState.step}/${extraModeState.puzzles.length} igualtats i he fet ${extraModeState.score} punts!\n\n` +
                `Prova el mateix repte aquí 👇\n${url}`;
   }
 
