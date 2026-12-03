@@ -762,6 +762,12 @@ function setupDuelKeyEvents() {
     if (['input', 'textarea'].includes(document.activeElement.tagName.toLowerCase())) return;
     if (!duelState.active || duelState.locked) return;
 
+    const modalObert = document.querySelector('[id$="-modal"]:not(.hidden)');
+    if (modalObert) {
+      if (e.key === 'Escape') closeModal(modalObert.id);
+      return;
+    }
+
     if (e.key === 'Backspace' || e.key === 'Delete') {
       e.preventDefault();
       if (e.repeat) {
