@@ -491,68 +491,78 @@
     </div>
   </main>
 
-  <div id="modes-hub-modal" role="dialog" aria-modal="true" aria-labelledby="modes-hub-title" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-end sm:items-center justify-center sm:p-4">
-    <div id="modes-hub-sheet" class="bg-white dark:bg-slate-800 rounded-t-3xl sm:rounded-3xl max-w-md w-full p-5 pb-7 sm:pb-5 shadow-2xl flex flex-col gap-3 animate-pop border-t sm:border border-slate-200/80 dark:border-slate-700/80 max-h-[90dvh] overflow-y-auto display-scroll transition-transform duration-200">
-      <div class="w-10 h-1 bg-slate-300 dark:bg-slate-600 rounded-full mx-auto mb-1 sm:hidden"></div>
-      <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/60 pb-2.5">
+  <div id="modes-hub-modal" role="dialog" aria-modal="true" aria-labelledby="modes-hub-title" class="fixed inset-0 bg-slate-900/60 backdrop-blur-[2px] z-50 hidden flex items-end sm:items-center justify-center sm:p-4">
+    <div id="modes-hub-sheet" class="bg-white dark:bg-slate-800 rounded-t-3xl sm:rounded-3xl max-w-md w-full p-5 pb-7 sm:pb-5 shadow-2xl flex flex-col gap-3.5 animate-pop border-t sm:border border-slate-200/80 dark:border-slate-700/80 max-h-[90dvh] overflow-y-auto display-scroll transition-transform duration-200">
+      <div class="w-10 h-1 bg-slate-300 dark:bg-slate-600 rounded-full mx-auto -mt-1 sm:hidden"></div>
+      <div class="flex items-center justify-between pb-1">
         <div>
-          <h3 id="modes-hub-title" class="text-lg font-black text-slate-900 dark:text-white leading-tight">Modes de joc</h3>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400">Tria una modalitat per jugar o entrenar</p>
+          <h3 id="modes-hub-title" class="text-xl font-black text-slate-900 dark:text-white tracking-tight leading-tight">Modes de joc</h3>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Tria un repte per entrenar o competir</p>
         </div>
-        <button onclick="closeModal('modes-hub-modal')" aria-label="Tancar" class="w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 text-sm font-bold">✕</button>
+        <button onclick="closeModal('modes-hub-modal')" aria-label="Tancar" class="w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 text-sm font-bold transition-colors">✕</button>
       </div>
 
-      <button onclick="closeModal('modes-hub-modal'); openDuelSetup();" class="group w-full text-left p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 hover:bg-indigo-50/70 dark:hover:bg-indigo-950/30 border border-slate-200/80 dark:border-slate-700/80 transition-transform active:scale-[0.98] flex items-center gap-3.5">
-        <div class="w-11 h-11 shrink-0 rounded-2xl bg-indigo-100 dark:bg-indigo-950/80 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shadow-2xs">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
-          </svg>
-        </div>
-        <div class="grow min-w-0">
-          <span class="font-black text-sm text-slate-900 dark:text-white block">Duel local</span>
-          <span class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug block mt-0.5">Dos equips per torns al mateix dispositiu. Resol l'objectiu sense repetir fórmules.</span>
-        </div>
-        <span class="text-slate-500 dark:text-slate-400 group-hover:translate-x-0.5 transition-transform font-bold">›</span>
-      </button>
+      <div class="grid grid-cols-2 gap-3">
+        <button onclick="closeModal('modes-hub-modal'); openDuelSetup();" class="group relative overflow-hidden text-left p-3.5 rounded-2xl bg-gradient-to-br from-indigo-50 via-white to-indigo-50/40 dark:from-indigo-950/50 dark:via-slate-800 dark:to-slate-900 border border-indigo-200/80 dark:border-indigo-800/60 hover:border-indigo-400 dark:hover:border-indigo-500 shadow-xs hover:shadow-md transition-all active:scale-[0.97] flex flex-col justify-between gap-2.5 min-h-[146px]">
+          <div class="flex items-start justify-between w-full gap-1">
+            <div class="w-11 h-11 shrink-0 rounded-2xl bg-indigo-500/15 dark:bg-indigo-400/20 text-indigo-600 dark:text-indigo-300 flex items-center justify-center">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+              </svg>
+            </div>
+            <span class="text-[9.5px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950/90 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/70">2 equips</span>
+          </div>
+          <div>
+            <span class="font-black text-sm text-slate-900 dark:text-white leading-tight block">Duel local</span>
+            <span class="text-[11px] text-slate-600 dark:text-slate-300/90 leading-snug block mt-1">Per torns al mateix dispositiu, sense repetir.</span>
+          </div>
+        </button>
 
-      <button onclick="startExtraMode('encadenat')" class="group w-full text-left p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 hover:bg-sky-50/70 dark:hover:bg-sky-950/30 border border-slate-200/80 dark:border-slate-700/80 transition-transform active:scale-[0.98] flex items-center gap-3.5">
-        <div class="w-11 h-11 shrink-0 rounded-2xl bg-sky-100 dark:bg-sky-950/80 text-brand-blueDark dark:text-brand-blue flex items-center justify-center shadow-2xs">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-          </svg>
-        </div>
-        <div class="grow min-w-0">
-          <span class="font-black text-sm text-slate-900 dark:text-white block">Objectiu encadenat</span>
-          <span class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug block mt-0.5">Supera 8 objectius creixents amb un rusc fix. Cada encert suma +12s al rellotge.</span>
-        </div>
-        <span class="text-slate-500 dark:text-slate-400 group-hover:translate-x-0.5 transition-transform font-bold">›</span>
-      </button>
+        <button onclick="startExtraMode('encadenat')" class="group relative overflow-hidden text-left p-3.5 rounded-2xl bg-gradient-to-br from-sky-50 via-white to-sky-50/40 dark:from-sky-950/50 dark:via-slate-800 dark:to-slate-900 border border-sky-200/80 dark:border-sky-800/60 hover:border-sky-400 dark:hover:border-sky-500 shadow-xs hover:shadow-md transition-all active:scale-[0.97] flex flex-col justify-between gap-2.5 min-h-[146px]">
+          <div class="flex items-start justify-between w-full gap-1">
+            <div class="w-11 h-11 shrink-0 rounded-2xl bg-brand-blue/20 text-brand-blueDark dark:text-brand-blue flex items-center justify-center">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+              </svg>
+            </div>
+            <span class="text-[9.5px] font-extrabold font-mono px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-950/90 text-brand-blueDark dark:text-brand-blue border border-sky-200/80 dark:border-sky-800/70">60s · +12s</span>
+          </div>
+          <div>
+            <span class="font-black text-sm text-slate-900 dark:text-white leading-tight block">Objectiu encadenat</span>
+            <span class="text-[11px] text-slate-600 dark:text-slate-300/90 leading-snug block mt-1">8 metes creixents amb un rusc fix.</span>
+          </div>
+        </button>
 
-      <button onclick="startExtraMode('prohibida')" class="group w-full text-left p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 hover:bg-red-50/70 dark:hover:bg-red-950/30 border border-slate-200/80 dark:border-slate-700/80 transition-transform active:scale-[0.98] flex items-center gap-3.5">
-        <div class="w-11 h-11 shrink-0 rounded-2xl bg-red-100 dark:bg-red-950/80 text-brand-red flex items-center justify-center shadow-2xs">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-          </svg>
-        </div>
-        <div class="grow min-w-0">
-          <span class="font-black text-sm text-slate-900 dark:text-white block">Operació prohibida</span>
-          <span class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug block mt-0.5">Arriba a la meta amb una de les operacions bàsiques bloquejada al teclat.</span>
-        </div>
-        <span class="text-slate-500 dark:text-slate-400 group-hover:translate-x-0.5 transition-transform font-bold">›</span>
-      </button>
+        <button onclick="startExtraMode('prohibida')" class="group relative overflow-hidden text-left p-3.5 rounded-2xl bg-gradient-to-br from-rose-50 via-white to-rose-50/40 dark:from-rose-950/50 dark:via-slate-800 dark:to-slate-900 border border-rose-200/80 dark:border-rose-800/60 hover:border-rose-400 dark:hover:border-rose-500 shadow-xs hover:shadow-md transition-all active:scale-[0.97] flex flex-col justify-between gap-2.5 min-h-[146px]">
+          <div class="flex items-start justify-between w-full gap-1">
+            <div class="w-11 h-11 shrink-0 rounded-2xl bg-brand-red/15 dark:bg-brand-red/20 text-brand-red dark:text-rose-400 flex items-center justify-center">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+              </svg>
+            </div>
+            <span class="text-[9.5px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/90 text-brand-red dark:text-rose-300 border border-rose-200/80 dark:border-rose-800/70">Sense 1 signe</span>
+          </div>
+          <div>
+            <span class="font-black text-sm text-slate-900 dark:text-white leading-tight block">Operació prohibida</span>
+            <span class="text-[11px] text-slate-600 dark:text-slate-300/90 leading-snug block mt-1">Arriba a l'objectiu amb una tecla bloquejada.</span>
+          </div>
+        </button>
 
-      <button onclick="startExtraMode('invers')" class="group w-full text-left p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 hover:bg-amber-50/70 dark:hover:bg-amber-950/30 border border-slate-200/80 dark:border-slate-700/80 transition-transform active:scale-[0.98] flex items-center gap-3.5">
-        <div class="w-11 h-11 shrink-0 rounded-2xl bg-amber-100 dark:bg-amber-950/80 text-amber-600 dark:text-amber-400 flex items-center justify-center shadow-2xs">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-        </div>
-        <div class="grow min-w-0">
-          <span class="font-black text-sm text-slate-900 dark:text-white block">Troba l'objectiu</span>
-          <span class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug block mt-0.5">Deduïx quina xifra del rusc o signe matemàtic falta en 4 equacions resoltes.</span>
-        </div>
-        <span class="text-slate-500 dark:text-slate-400 group-hover:translate-x-0.5 transition-transform font-bold">›</span>
-      </button>
+        <button onclick="startExtraMode('invers')" class="group relative overflow-hidden text-left p-3.5 rounded-2xl bg-gradient-to-br from-amber-50 via-white to-amber-50/40 dark:from-amber-950/45 dark:via-slate-800 dark:to-slate-900 border border-amber-200/80 dark:border-amber-800/60 hover:border-amber-400 dark:hover:border-amber-500 shadow-xs hover:shadow-md transition-all active:scale-[0.97] flex flex-col justify-between gap-2.5 min-h-[146px]">
+          <div class="flex items-start justify-between w-full gap-1">
+            <div class="w-11 h-11 shrink-0 rounded-2xl bg-amber-500/15 dark:bg-amber-400/20 text-amber-600 dark:text-amber-300 flex items-center justify-center">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+            <span class="text-[9.5px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/90 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/70">4 equacions</span>
+          </div>
+          <div>
+            <span class="font-black text-sm text-slate-900 dark:text-white leading-tight block">Troba l'objectiu</span>
+            <span class="text-[11px] text-slate-600 dark:text-slate-300/90 leading-snug block mt-1">Deduïx la xifra o el signe que substitueix ?.</span>
+          </div>
+        </button>
+      </div>
     </div>
   </div>
 
@@ -667,6 +677,16 @@
         </div>
       </div>
       <div class="flex flex-col gap-2 mt-1">
+        <button onclick="shareExtraChallenge()" id="extra-share-btn" class="key-3d w-full py-3 rounded-full bg-brand-blueDark dark:bg-brand-blue text-white dark:text-slate-900 font-extrabold text-sm shadow-md flex items-center justify-center gap-2">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true">
+            <circle cx="18" cy="5" r="3"></circle>
+            <circle cx="6" cy="12" r="3"></circle>
+            <circle cx="18" cy="19" r="3"></circle>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+          </svg>
+          <span>Convida a jugar al mateix repte</span>
+        </button>
         <button onclick="restartCurrentExtraMode()" class="key-3d w-full py-3 rounded-full bg-brand-red text-white font-bold text-sm shadow-md">Torna a jugar</button>
         <button onclick="closeModal('extra-result-modal'); openModesHub();" class="w-full py-2.5 rounded-full bg-slate-100 dark:bg-slate-700 font-bold text-xs text-slate-700 dark:text-slate-200">Tria un altre mode</button>
         <button onclick="closeModal('extra-result-modal'); exitExtraMode();" class="text-xs text-slate-500 dark:text-slate-400 hover:underline mt-1">Tornar al repte diari</button>
