@@ -1,4 +1,4 @@
-const CACHE_NAME = 'matelogic-v21';
+const CACHE_NAME = 'matelogic-v22';
 const APP_SHELL = [
   './',
   './index.html',
