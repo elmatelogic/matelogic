@@ -1,6 +1,16 @@
 const API_URL = "https://matelogicbd.elmatelogic.workers.dev/";
 const DAILY_CACHE_KEY = "matelogic_daily_cache_v1";
 
+async function fetchWithTimeout(url, options = {}, timeoutMs = 8000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 let DAILY_GAME = null;
 let tokens = [];
 let lastSubmittedTokens = [];
@@ -261,7 +271,7 @@ async function initUI() {
   isFetchingDaily = true;
 
   try {
-    const res = await fetch(`${API_URL}api/repte?t=${Date.now()}`, { cache: 'no-store' });
+    const res = await fetchWithTimeout(`${API_URL}api/repte?t=${Date.now()}`, { cache: 'no-store' }, 8000);
     if (!res.ok) throw new Error('Network error');
     const freshData = await res.json();
     saveDailyGameCache(freshData);
@@ -385,6 +395,64 @@ function shuffleOuterHexagons() {
   renderOuterHexagons();
 }
 
+function safeEvalPreview(expr) {
+  const clean = expr.replace(/\s+/g, '');
+  if (!clean || !/^[0-9+\-*/()]+$/.test(clean)) return NaN;
+  const out = [];
+  const ops = [];
+  const prec = { '+': 1, '-': 1, '*': 2, '/': 2 };
+  let i = 0;
+  while (i < clean.length) {
+    const ch = clean[i];
+    if (ch >= '0' && ch <= '9') {
+      let num = '';
+      while (i < clean.length && clean[i] >= '0' && clean[i] <= '9') {
+        num += clean[i++];
+      }
+      out.push(Number(num));
+      continue;
+    }
+    if (ch === '(') {
+      ops.push(ch);
+    } else if (ch === ')') {
+      while (ops.length && ops[ops.length - 1] !== '(') out.push(ops.pop());
+      if (!ops.length) return NaN;
+      ops.pop();
+    } else if (prec[ch]) {
+      while (ops.length && ops[ops.length - 1] !== '(' && prec[ops[ops.length - 1]] >= prec[ch]) {
+        out.push(ops.pop());
+      }
+      ops.push(ch);
+    } else {
+      return NaN;
+    }
+    i++;
+  }
+  while (ops.length) {
+    const op = ops.pop();
+    if (op === '(' || op === ')') return NaN;
+    out.push(op);
+  }
+  const st = [];
+  for (const item of out) {
+    if (typeof item === 'number') {
+      st.push(item);
+    } else {
+      if (st.length < 2) return NaN;
+      const b = st.pop();
+      const a = st.pop();
+      if (item === '+') st.push(a + b);
+      else if (item === '-') st.push(a - b);
+      else if (item === '*') st.push(a * b);
+      else if (item === '/') {
+        if (b === 0) return NaN;
+        st.push(a / b);
+      }
+    }
+  }
+  return st.length === 1 ? st[0] : NaN;
+}
+
 function evaluateExpression() {
   if (tokens.length === 0) return '';
   let expr = tokens.map(t => {
@@ -397,16 +465,12 @@ function evaluateExpression() {
   let tancats = (expr.match(/\)/g) || []).length;
   expr += ')'.repeat(Math.max(0, oberts - tancats));
   if (/[+\-*/]$/.test(expr)) return '...';
-  try {
-    let result = new Function('return ' + expr)();
-    if (Number.isFinite(result)) {
-      if (result % 1 !== 0) return '≈ ' + parseFloat(result.toFixed(2));
-      return '= ' + result;
-    }
-    return '...';
-  } catch (e) {
-    return '...';
+  const result = safeEvalPreview(expr);
+  if (Number.isFinite(result)) {
+    if (result % 1 !== 0) return '≈ ' + parseFloat(result.toFixed(2));
+    return '= ' + result;
   }
+  return '...';
 }
 
 function updateRecallButton() {
@@ -783,13 +847,17 @@ window.addEventListener('keydown', (e) => {
   if (window.duelState && window.duelState.active) return;
   if (window.extraModeState && window.extraModeState.active) return;
 
+  const modalObert = document.querySelector('[id$="-modal"]:not(.hidden)');
+  if (modalObert) {
+    if (e.key === 'Escape') closeModal(modalObert.id);
+    return;
+  }
+
   if (e.key === 'Backspace' || e.key === 'Delete') {
     e.preventDefault();
     if (e.repeat) clearAllTokens();
     else handleDelete();
   } else if (e.key === 'Escape') {
-    const modalObert = document.querySelector('[id$="-modal"]:not(.hidden)');
-    if (modalObert) { closeModal(modalObert.id); return; }
     clearAllTokens();
   } else if (e.key === ' ') {
     e.preventDefault();
@@ -862,7 +930,7 @@ async function handleSubmit() {
   submitBtn.disabled = true;
 
   try {
-    const res = await fetch(`${API_URL}api/validar`, {
+    const res = await fetchWithTimeout(`${API_URL}api/validar`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ expressio: rawExpr })
@@ -1088,7 +1156,13 @@ function updateScoreboard() {
       gameState.solutions.slice().reverse().forEach((sol) => {
         const item = document.createElement('div');
         item.className = "p-2 bg-slate-50 dark:bg-slate-700/50 rounded-lg text-xs font-mono flex justify-between items-center";
-        item.innerHTML = `<span>${sol.expression} = ${DAILY_GAME ? DAILY_GAME.target : ''} ${sol.esTuti ? '🌟' : ''}</span><span class="text-brand-red font-bold">+${sol.points}</span>`;
+        const exprSpan = document.createElement('span');
+        exprSpan.textContent = `${sol.expression} = ${DAILY_GAME ? DAILY_GAME.target : ''}${sol.esTuti ? ' 🌟' : ''}`;
+        const ptsSpan = document.createElement('span');
+        ptsSpan.className = "text-brand-red font-bold";
+        ptsSpan.textContent = `+${sol.points}`;
+        item.appendChild(exprSpan);
+        item.appendChild(ptsSpan);
         frag.appendChild(item);
       });
       listContainer.appendChild(frag);
@@ -1120,7 +1194,16 @@ function renderYesterday(data) {
       const esTuti = tutisSet.has(expr);
       const item = document.createElement('div');
       item.className = esTuti ? "p-2 bg-amber-50/90 dark:bg-amber-950/35 rounded-lg border border-amber-300 dark:border-amber-800/70 flex justify-between items-center" : "p-2 bg-slate-50 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 flex justify-between items-center";
-      item.innerHTML = `<span><span class="text-slate-400 text-[10px] mr-1">#${idx + 1}</span> ${expr} ${esTuti ? '🌟' : ''}</span> <strong>= ${data.target}</strong>`;
+      const leftSpan = document.createElement('span');
+      const idxSpan = document.createElement('span');
+      idxSpan.className = "text-slate-400 text-[10px] mr-1";
+      idxSpan.textContent = `#${idx + 1}`;
+      leftSpan.appendChild(idxSpan);
+      leftSpan.appendChild(document.createTextNode(` ${expr}${esTuti ? ' 🌟' : ''}`));
+      const rightStrong = document.createElement('strong');
+      rightStrong.textContent = `= ${data.target}`;
+      item.appendChild(leftSpan);
+      item.appendChild(rightStrong);
       frag.appendChild(item);
     });
     list.appendChild(frag);
@@ -1130,7 +1213,7 @@ function renderYesterday(data) {
 
 async function openYesterdayModal() {
   try {
-    const res = await fetch(`${API_URL}api/ahir?t=${Date.now()}`, { cache: 'no-store' });
+    const res = await fetchWithTimeout(`${API_URL}api/ahir?t=${Date.now()}`, { cache: 'no-store' }, 8000);
     renderYesterday(await res.json());
   } catch (err) {
     showToast("Error carregant les solucions d'ahir", "error");
