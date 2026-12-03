@@ -1,6 +1,8 @@
 let extraModeState = {
   active: false,
+  locked: false,
   mode: null,
+  seed: 0,
   center: 0,
   outer: [],
   tokens: [],
@@ -25,6 +27,20 @@ let lastExtraSignatures = {
 
 window.extraModeState = extraModeState;
 
+function createSeededRandom(seed) {
+  let s = (Number(seed) || 1) >>> 0;
+  return function() {
+    s += 0x6D2B79F5;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function generateRandomSeed() {
+  return Math.floor(1000 + Math.random() * 9000);
+}
+
 function openModesHub() {
   if (typeof stopDuelTimer === 'function') stopDuelTimer();
   openModal('modes-hub-modal');
@@ -39,9 +55,10 @@ function stopExtraModeTimer() {
 
 function generateSolvableBoard(options = {}) {
   const forbidden = options.forbiddenOp || null;
+  const rng = options.rng || Math.random;
   const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9];
   for (let i = digits.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rng() * (i + 1));
     [digits[i], digits[j]] = [digits[j], digits[i]];
   }
   const center = digits[0];
@@ -142,7 +159,7 @@ function generateSolvableBoard(options = {}) {
   };
 }
 
-function buildLadderTargets(solutions) {
+function buildLadderTargets(solutions, rng = Math.random) {
   const ranges = [
     [8, 18],
     [19, 28],
@@ -159,7 +176,7 @@ function buildLadderTargets(solutions) {
   ranges.forEach(([minV, maxV]) => {
     const candidates = solutions.filter(s => s.val >= minV && s.val <= maxV && !usedVals.has(s.val));
     if (candidates.length > 0) {
-      const pick = candidates[Math.floor(Math.random() * candidates.length)];
+      const pick = candidates[Math.floor(rng() * candidates.length)];
       chosen.push(pick.val);
       usedVals.add(pick.val);
     }
@@ -168,7 +185,7 @@ function buildLadderTargets(solutions) {
   if (chosen.length < 8) {
     const fallback = solutions.filter(s => !usedVals.has(s.val));
     while (chosen.length < 8 && fallback.length > 0) {
-      const idx = Math.floor(Math.random() * fallback.length);
+      const idx = Math.floor(rng() * fallback.length);
       chosen.push(fallback[idx].val);
       usedVals.add(fallback[idx].val);
       fallback.splice(idx, 1);
@@ -178,10 +195,14 @@ function buildLadderTargets(solutions) {
   return chosen.sort((a, b) => a - b);
 }
 
-function buildReversePuzzles(board) {
+function buildReversePuzzles(board, rng = Math.random) {
   const pool = board.solutions.filter(s => s.usedCount >= 3 && s.val >= 12 && s.val <= 110);
   const sourceList = pool.length >= 4 ? pool : board.solutions;
-  const shuffled = [...sourceList].sort(() => Math.random() - 0.5);
+  const shuffled = [...sourceList];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
   const puzzles = [];
   const usedTargets = new Set();
 
@@ -201,7 +222,7 @@ function buildReversePuzzles(board) {
     });
 
     if (candidateIndices.length === 0) continue;
-    const chosenSlot = candidateIndices[Math.floor(Math.random() * candidateIndices.length)];
+    const chosenSlot = candidateIndices[Math.floor(rng() * candidateIndices.length)];
     const originalToken = parts[chosenSlot.idx];
     const maskedToken = originalToken.replace(chosenSlot.answer, '?');
     const maskedParts = [...parts];
@@ -220,44 +241,62 @@ function buildReversePuzzles(board) {
   return puzzles;
 }
 
-function startExtraMode(mode) {
+function buildScenarioFromSeed(mode, seed) {
+  const rng = createSeededRandom(seed);
+  const forbiddenOpsPool = ['×', '÷', '+', '−'];
+  const forbiddenOp = mode === 'prohibida'
+    ? forbiddenOpsPool[Math.floor(rng() * forbiddenOpsPool.length)]
+    : null;
+
+  let board = generateSolvableBoard({ forbiddenOp, rng });
+  let guard = 0;
+  while (
+    ((mode === 'encadenat' && board.solutions.length < 10) ||
+     (mode === 'invers' && board.solutions.length < 6) ||
+     (mode === 'prohibida' && board.solutions.length < 1)) &&
+    guard < 30
+  ) {
+    board = generateSolvableBoard({ forbiddenOp, rng });
+    guard++;
+  }
+
+  const targets = mode === 'encadenat'
+    ? buildLadderTargets(board.solutions, rng)
+    : [board.solutions[Math.floor(rng() * board.solutions.length)].val];
+
+  const puzzles = mode === 'invers' ? buildReversePuzzles(board, rng) : [];
+  const signature = `${board.center}-${[...board.outer].sort().join('')}-${forbiddenOp || ''}`;
+
+  return { board, forbiddenOp, targets, puzzles, signature };
+}
+
+function startExtraMode(mode, customSeed = null) {
   stopExtraModeTimer();
   closeModal('modes-hub-modal');
   closeModal('extra-result-modal');
 
-  const forbiddenOpsPool = ['×', '÷', '+', '−'];
-  let forbiddenOp = null;
-  let board = null;
-  let signature = '';
-  let attempts = 0;
+  const isExplicitSeed = customSeed !== null && !isNaN(parseInt(customSeed, 10)) && parseInt(customSeed, 10) > 0;
+  let chosenSeed = isExplicitSeed ? parseInt(customSeed, 10) : generateRandomSeed();
+  let scenario = buildScenarioFromSeed(mode, chosenSeed);
 
-  do {
-    forbiddenOp = mode === 'prohibida'
-      ? forbiddenOpsPool[Math.floor(Math.random() * forbiddenOpsPool.length)]
-      : null;
-
-    board = generateSolvableBoard({ forbiddenOp });
-    while ((mode === 'encadenat' && board.solutions.length < 10) || (mode === 'invers' && board.solutions.length < 6)) {
-      board = generateSolvableBoard({ forbiddenOp });
+  if (!isExplicitSeed) {
+    let attempts = 0;
+    while (scenario.signature === lastExtraSignatures[mode] && attempts < 10) {
+      chosenSeed = generateRandomSeed();
+      scenario = buildScenarioFromSeed(mode, chosenSeed);
+      attempts++;
     }
+  }
 
-    signature = `${board.center}-${[...board.outer].sort().join('')}-${forbiddenOp || ''}`;
-    attempts++;
-  } while (signature === lastExtraSignatures[mode] && attempts < 10);
-
-  lastExtraSignatures[mode] = signature;
-
-  const targets = mode === 'encadenat'
-    ? buildLadderTargets(board.solutions)
-    : [board.solutions[Math.floor(Math.random() * board.solutions.length)].val];
-
-  const puzzles = mode === 'invers' ? buildReversePuzzles(board) : [];
+  lastExtraSignatures[mode] = scenario.signature;
 
   extraModeState = {
     active: true,
+    locked: false,
     mode,
-    center: board.center,
-    outer: [...board.outer],
+    seed: chosenSeed,
+    center: scenario.board.center,
+    outer: [...scenario.board.outer],
     tokens: [],
     cursorIndex: 0,
     usedNumbers: new Set(),
@@ -266,10 +305,10 @@ function startExtraMode(mode) {
     timerSec: mode === 'encadenat' ? 60 : 0,
     score: 0,
     step: 0,
-    totalSteps: mode === 'encadenat' ? targets.length : (mode === 'invers' ? puzzles.length : 1),
-    targets,
-    forbiddenOp,
-    puzzles
+    totalSteps: mode === 'encadenat' ? scenario.targets.length : (mode === 'invers' ? scenario.puzzles.length : 1),
+    targets: scenario.targets,
+    forbiddenOp: scenario.forbiddenOp,
+    puzzles: scenario.puzzles
   };
   window.extraModeState = extraModeState;
 
@@ -319,7 +358,7 @@ function configureExtraModeUI() {
   });
 
   if (mode === 'encadenat') {
-    titleEl.textContent = "Objectiu encadenat";
+    titleEl.textContent = `Objectiu encadenat #${extraModeState.seed}`;
     bannerEl.innerHTML = `<span class="w-8 h-8 shrink-0 rounded-xl bg-sky-100 dark:bg-sky-950/80 text-brand-blueDark dark:text-brand-blue flex items-center justify-center"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg></span><span class="leading-snug text-left">Cada encert puja el llistó i suma <strong>+12s</strong> al rellotge</span>`;
     box1Label.textContent = "Objectiu";
     box1Val.textContent = extraModeState.targets[extraModeState.step];
@@ -332,7 +371,7 @@ function configureExtraModeUI() {
     submitBtn.classList.remove('hidden');
   } else if (mode === 'prohibida') {
     const nomsOp = { '×': 'la multiplicació (×)', '÷': 'la divisió (÷)', '+': 'la suma (+)', '−': 'la resta (−)' };
-    titleEl.textContent = "Operació prohibida";
+    titleEl.textContent = `Operació prohibida #${extraModeState.seed}`;
     bannerEl.innerHTML = `<span class="w-8 h-8 shrink-0 rounded-xl bg-red-100 dark:bg-red-950/80 text-brand-red flex items-center justify-center"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" /></svg></span><span class="leading-snug text-left">Arriba a l'objectiu <strong>sense fer servir ${nomsOp[extraModeState.forbiddenOp]}</strong></span>`;
     box1Label.textContent = "Objectiu";
     box1Val.textContent = extraModeState.targets[0];
@@ -345,7 +384,7 @@ function configureExtraModeUI() {
     submitBtn.classList.remove('hidden');
   } else if (mode === 'invers') {
     const currentPuzzle = extraModeState.puzzles[extraModeState.step];
-    titleEl.textContent = "Troba l'objectiu";
+    titleEl.textContent = `Troba l'objectiu #${extraModeState.seed}`;
     bannerEl.innerHTML = `<span class="w-8 h-8 shrink-0 rounded-xl bg-amber-100 dark:bg-amber-950/80 text-amber-600 dark:text-amber-400 flex items-center justify-center"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg></span><span class="leading-snug text-left">Toca la xifra del rusc o l'operador que substitueix <strong>?</strong></span>`;
     box1Label.textContent = "Resultat";
     box1Val.textContent = currentPuzzle ? currentPuzzle.target : '--';
@@ -358,6 +397,18 @@ function configureExtraModeUI() {
     submitBtn.classList.add('hidden');
     renderReversePuzzleCard();
   }
+
+  const isInvers = mode === 'invers';
+  const delBtn = document.getElementById('extra-delete-btn');
+  if (delBtn) {
+    delBtn.classList.toggle('hidden', isInvers);
+  }
+  const parenBtns = document.querySelectorAll('#extra-mode-screen button[onclick="appendExtraChar('(')"], #extra-mode-screen button[onclick="appendExtraChar(')')"]');
+  parenBtns.forEach(btn => {
+    btn.disabled = isInvers;
+    btn.classList.toggle('opacity-30', isInvers);
+    btn.classList.toggle('pointer-events-none', isInvers);
+  });
 }
 
 function renderReversePuzzleCard() {
@@ -563,6 +614,7 @@ function moveExtraCursor(delta) {
 }
 
 function checkReverseAnswer(candidateStr, candidateType, usedDigitVal = null) {
+  if (extraModeState.locked) return;
   const puzzle = extraModeState.puzzles[extraModeState.step];
   if (!puzzle) return;
 
@@ -596,13 +648,20 @@ function checkReverseAnswer(candidateStr, candidateType, usedDigitVal = null) {
     setTimeout(() => box.classList.remove('border-emerald-400', 'bg-emerald-50', 'dark:bg-emerald-950/30'), 420);
   }
 
+  extraModeState.locked = true;
   showToast(`Exacte! ${filledExpr} = ${puzzle.target} (+${pts} pts)`, "success");
   extraModeState.step++;
 
   if (extraModeState.step >= extraModeState.puzzles.length) {
-    setTimeout(() => finishExtraMode(true), 450);
+    setTimeout(() => {
+      extraModeState.locked = false;
+      finishExtraMode(true);
+    }, 450);
   } else {
-    setTimeout(() => configureExtraModeUI(), 380);
+    setTimeout(() => {
+      extraModeState.locked = false;
+      configureExtraModeUI();
+    }, 380);
   }
 }
 
@@ -741,6 +800,22 @@ function appendExtraChar(char) {
 
 function handleExtraDelete() {
   if (!extraModeState.active || extraModeState.mode === 'invers' || extraModeState.cursorIndex === 0) return;
+  const prevToken = extraModeState.tokens[extraModeState.cursorIndex - 1];
+  const tokenAbans = extraModeState.cursorIndex > 1 ? extraModeState.tokens[extraModeState.cursorIndex - 2] : null;
+  const tokenDespres = extraModeState.cursorIndex < extraModeState.tokens.length ? extraModeState.tokens[extraModeState.cursorIndex] : null;
+
+  if (prevToken && prevToken.type === 'op' && !['(', ')'].includes(prevToken.val)) {
+    if (tokenAbans && tokenAbans.type === 'num' && tokenDespres && tokenDespres.type === 'num') {
+      extraModeState.tokens.splice(extraModeState.cursorIndex - 1, 1);
+      extraModeState.cursorIndex--;
+      extraModeState.tokens.splice(extraModeState.cursorIndex - 1, 1);
+      extraModeState.cursorIndex--;
+      renderExtraHexagons();
+      updateExtraDisplay();
+      return;
+    }
+  }
+
   extraModeState.tokens.splice(extraModeState.cursorIndex - 1, 1);
   extraModeState.cursorIndex--;
   renderExtraHexagons();
@@ -879,6 +954,82 @@ function finishExtraMode(completed) {
   openModal('extra-result-modal');
 }
 
+function getExtraShareUrl() {
+  const modeParamMap = {
+    encadenat: 'encadenat',
+    prohibida: 'prohibida',
+    invers: 'objectiu'
+  };
+  const paramMode = modeParamMap[extraModeState.mode] || extraModeState.mode;
+  const baseUrl = `${window.location.origin}${window.location.pathname}`;
+  return `${baseUrl}?mode=${paramMode}&repte=${extraModeState.seed}`;
+}
+
+async function shareExtraChallenge() {
+  const url = getExtraShareUrl();
+  const seed = extraModeState.seed;
+  let shareMsg = '';
+
+  if (extraModeState.mode === 'encadenat') {
+    shareMsg = `🏔️ Matelògic · Objectiu encadenat #${seed}\n` +
+               `He arribat al graó ${extraModeState.step}/${extraModeState.targets.length} amb ${extraModeState.score} punts!\n\n` +
+               `Juga al mateix repte aquí 👇\n${url}`;
+  } else if (extraModeState.mode === 'prohibida') {
+    shareMsg = `🚫 Matelògic · Operació prohibida #${seed}\n` +
+               `He assolit l'objectiu ${extraModeState.targets[0]} sense fer servir (${extraModeState.forbiddenOp}) i he fet ${extraModeState.score} punts!\n\n` +
+               `T'hi atreveixes? 👇\n${url}`;
+  } else {
+    shareMsg = `🧩 Matelògic · Troba l'objectiu #${seed}\n` +
+               `He resolt ${extraModeState.step}/${extraModeState.puzzles.length} equacions i he fet ${extraModeState.score} punts!\n\n` +
+               `Prova el mateix repte aquí 👇\n${url}`;
+  }
+
+  if (navigator.share) {
+    try {
+      await navigator.share({
+        title: `Matelògic #${seed}`,
+        text: shareMsg,
+        url
+      });
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+
+  try {
+    await navigator.clipboard.writeText(shareMsg);
+    showToast("Enllaç del repte copiat al porta-retalls!", "success");
+  } catch (e) {
+    showToast("No s'ha pogut copiar l'enllaç", "error");
+  }
+}
+
+function checkUrlExtraChallenge() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const rawMode = (params.get('mode') || '').toLowerCase().trim();
+    const rawSeed = params.get('repte') || params.get('seed');
+
+    const urlToInternalMode = {
+      encadenat: 'encadenat',
+      prohibida: 'prohibida',
+      objectiu: 'invers',
+      invers: 'invers'
+    };
+
+    const internalMode = urlToInternalMode[rawMode];
+    if (!internalMode) return;
+
+    const parsedSeed = rawSeed ? parseInt(rawSeed, 10) : null;
+    startExtraMode(internalMode, parsedSeed);
+
+    if (window.history && window.history.replaceState) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  } catch (e) {}
+}
+
 function restartCurrentExtraMode() {
   if (extraModeState.mode) {
     startExtraMode(extraModeState.mode);
@@ -985,4 +1136,6 @@ function initExtraModesEvents() {
       appendExtraChar(e.key);
     }
   });
+
+  checkUrlExtraChallenge();
 }
