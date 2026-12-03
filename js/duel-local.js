@@ -511,12 +511,10 @@ function updateDuelDisplay() {
     container.appendChild(ghostSpan);
   }
 
-  setTimeout(() => {
+  requestAnimationFrame(() => {
     const cEl = document.getElementById('duel-display-cursor-el');
-    if (cEl) {
-      cEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
-    }
-  }, 10);
+    if (cEl) cEl.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'nearest' });
+  });
 }
 
 function setDuelCursorPosition(newPos) {
