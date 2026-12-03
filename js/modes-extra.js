@@ -270,13 +270,68 @@ function buildScenarioFromSeed(mode, seed) {
   return { board, forbiddenOp, targets, puzzles, signature };
 }
 
+function evalExtraExpressionSafe(expr) {
+  if (typeof calcularExpressioLocal === 'function') {
+    return calcularExpressioLocal(expr);
+  }
+  const clean = expr.replace(/×/g, '*').replace(/÷/g, '/').replace(/[−–]/g, '-').replace(/\s+/g, '');
+  if (!clean || !/^[0-9+\-*/()]+$/.test(clean)) throw new Error("Operació no vàlida");
+  const out = [];
+  const ops = [];
+  const prec = { '+': 1, '-': 1, '*': 2, '/': 2 };
+  let i = 0;
+  while (i < clean.length) {
+    const c = clean[i];
+    if (c >= '0' && c <= '9') {
+      let num = '';
+      while (i < clean.length && clean[i] >= '0' && clean[i] <= '9') num += clean[i++];
+      out.push(parseInt(num, 10));
+      continue;
+    }
+    if (c === '(') ops.push(c);
+    else if (c === ')') {
+      while (ops.length && ops[ops.length - 1] !== '(') out.push(ops.pop());
+      if (!ops.length) throw new Error("Parèntesis desquadrats");
+      ops.pop();
+    } else if (prec[c]) {
+      while (ops.length && ops[ops.length - 1] !== '(' && prec[ops[ops.length - 1]] >= prec[c]) out.push(ops.pop());
+      ops.push(c);
+    }
+    i++;
+  }
+  while (ops.length) {
+    const op = ops.pop();
+    if (op === '(' || op === ')') throw new Error("Parèntesis desquadrats");
+    out.push(op);
+  }
+  const st = [];
+  for (const item of out) {
+    if (typeof item === 'number') st.push(item);
+    else {
+      if (st.length < 2) throw new Error("Operació incompleta");
+      const b = st.pop(), a = st.pop();
+      if (item === '+') st.push(a + b);
+      else if (item === '-') st.push(a - b);
+      else if (item === '*') st.push(a * b);
+      else if (item === '/') {
+        if (b === 0) throw new Error("Divisió per zero");
+        if (a % b !== 0) throw new Error("Les divisions han de ser exactes!");
+        st.push(Math.round(a / b));
+      }
+    }
+  }
+  if (st.length !== 1) throw new Error("Operació no vàlida");
+  return { valor: st[0] };
+}
+
 function startExtraMode(mode, customSeed = null) {
   stopExtraModeTimer();
   closeModal('modes-hub-modal');
   closeModal('extra-result-modal');
 
-  const isExplicitSeed = customSeed !== null && !isNaN(parseInt(customSeed, 10)) && parseInt(customSeed, 10) > 0;
-  let chosenSeed = isExplicitSeed ? parseInt(customSeed, 10) : generateRandomSeed();
+  const parsedCustom = customSeed !== null ? parseInt(customSeed, 10) : NaN;
+  const isExplicitSeed = Number.isInteger(parsedCustom) && parsedCustom >= 1 && parsedCustom <= 999999;
+  let chosenSeed = isExplicitSeed ? parsedCustom : generateRandomSeed();
   let scenario = buildScenarioFromSeed(mode, chosenSeed);
 
   if (!isExplicitSeed) {
@@ -623,7 +678,7 @@ function checkReverseAnswer(candidateStr, candidateType, usedDigitVal = null) {
 
   if (!isMatch) {
     try {
-      const evalRes = calcularExpressioLocal(filledExpr);
+      const evalRes = evalExtraExpressionSafe(filledExpr);
       if (Math.abs(evalRes.valor - puzzle.target) < 0.0001) {
         isMatch = true;
       }
@@ -877,7 +932,7 @@ function submitExtraTurn() {
   const usedSnapshot = new Set(numTokens.map(t => parseInt(t.val, 10)));
 
   try {
-    const { valor } = calcularExpressioLocal(rawExpr);
+    const { valor } = evalExtraExpressionSafe(rawExpr);
     if (Math.abs(valor - currentTarget) > 0.0001) {
       triggerShakeExtraDisplay();
       return showToast(`El resultat és ${valor}, no pas ${currentTarget}`, "error");
