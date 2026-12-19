@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>404 · Pàgina no trobada · Matelògic</title>
+  <meta name="description" content="Aquesta pàgina de Matelògic no existeix. Torna a l'inici per jugar al repte matemàtic diari.">
+  <meta name="robots" content="noindex, follow">
+  <meta name="theme-color" content="#e63946">
+  <link rel="icon" type="image/png" sizes="192x192" href="https://www.matelogic.cat/favicon.png?v=4">
+  <link rel="icon" type="image/png" sizes="32x32" href="https://www.matelogic.cat/favicon.png?v=4">
+  <link rel="apple-touch-icon" href="https://www.matelogic.cat/favicon.png?v=4">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet"></noscript>
+  <script>
+    (function() {
+      try {
+        const savedTheme = localStorage.getItem('matelogic_theme') || 'system';
+        const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (savedTheme === 'dark' || (savedTheme === 'system' && systemDark)) {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-muted: #f1f5f9;
+      --border: rgba(226, 232, 240, 0.95);
+      --divider: #f1f5f9;
+      --text: #1e293b;
+      --text-strong: #0f172a;
+      --text-muted: #64748b;
+      --red: #e63946;
+      --red-hover: #d62839;
+      --blue: #48bfe3;
+      --blue-dark: #0077b6;
+      --op-hex-bg: linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 100%);
+      --op-hex-text: #475569;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+      --shadow-inner: inset 0 2px 4px rgba(15, 23, 42, 0.06);
+      --header-bg: rgba(255, 255, 255, 0.95);
+    }
+
+    html.dark {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-muted: #0f172a;
+      --border: rgba(51, 65, 85, 0.85);
+      --divider: rgba(51, 65, 85, 0.65);
+      --text: #f1f5f9;
+      --text-strong: #ffffff;
+      --text-muted: #94a3b8;
+      --op-hex-bg: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+      --op-hex-text: #94a3b8;
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+      --shadow-inner: inset 0 2px 5px rgba(0, 0, 0, 0.32);
+      --header-bg: rgba(15, 23, 42, 0.95);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-bottom: 2.5rem;
+    }
+
+    header {
+      width: 100%;
+      max-width: 32rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--header-bg);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      padding: 0.6rem 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      text-decoration: none;
+      gap: 0.5rem;
+      color: var(--text-strong);
+      font-weight: 900;
+      font-size: 1.125rem;
+      letter-spacing: -0.03em;
+    }
+
+    .logo-img {
+      height: 2.25rem;
+      width: auto;
+      max-width: 10rem;
+      object-fit: contain;
+    }
+
+    @media (min-width: 640px) {
+      .logo-img {
+        height: 2.75rem;
+        max-width: 12.5rem;
+      }
+    }
+
+    .logo-light { display: block; }
+    .logo-dark { display: none; }
+    html.dark .logo-light { display: none; }
+    html.dark .logo-dark { display: block; }
+
+    .header-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.38rem 0.78rem;
+      border-radius: 9999px;
+      text-decoration: none;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--blue-dark);
+      background: rgba(72, 191, 227, 0.16);
+      border: 1px solid rgba(72, 191, 227, 0.38);
+      transition: background-color 0.15s ease, transform 0.1s ease;
+    }
+
+    html.dark .header-pill {
+      color: var(--blue);
+      background: rgba(72, 191, 227, 0.18);
+    }
+
+    .header-pill:hover { background: rgba(72, 191, 227, 0.28); }
+    .header-pill:active { transform: scale(0.96); }
+
+    main {
+      width: 100%;
+      max-width: 28rem;
+      padding: 1rem 1rem 1rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.85rem;
+      margin: auto 0;
+    }
+
+    .status-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 0.25rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 9999px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--red);
+      background: rgba(230, 57, 70, 0.1);
+      border: 1px dashed rgba(230, 57, 70, 0.38);
+    }
+
+    html.dark .status-badge {
+      color: #fb7185;
+      background: rgba(230, 57, 70, 0.18);
+      border-color: rgba(251, 113, 133, 0.4);
+    }
+
+    .scoreboard {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      padding: 0.7rem 0.5rem;
+      box-shadow: var(--shadow-sm);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      text-align: center;
+    }
+
+    .score-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0 0.25rem;
+    }
+
+    .score-col + .score-col {
+      border-left: 1px solid var(--divider);
+    }
+
+    .score-label {
+      font-size: 0.625rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .score-value {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 1.75rem;
+      line-height: 1.15;
+      font-weight: 800;
+      color: var(--text-strong);
+      margin-top: 0.1rem;
+    }
+
+    .score-value.accent { color: var(--red); }
+
+    .copy-block {
+      text-align: center;
+      padding: 0 0.25rem;
+      margin-top: 0.2rem;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      line-height: 1.25;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      color: var(--text-strong);
+    }
+
+    .subtitle {
+      margin: 0.35rem 0 0;
+      font-size: 0.875rem;
+      line-height: 1.5;
+      color: var(--text-muted);
+    }
+
+    .missing-path {
+      display: inline-block;
+      max-width: 100%;
+      margin-top: 0.45rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 0.5rem;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .honeycomb-grid {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      margin: 0.4rem 0 0.3rem;
+      user-select: none;
+    }
+
+    .hex-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .hex-row-offset {
+      margin-top: -16px;
+      margin-bottom: -16px;
+      z-index: 10;
+    }
+
+    .hex-cell {
+      width: 4.85rem;
+      height: 4.85rem;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 1.95rem;
+      font-weight: 800;
+      color: #ffffff;
+      clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+      -webkit-clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+      transform: translateZ(0);
+      transition: transform 0.1s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.15s ease;
+      position: relative;
+      text-shadow: 0 1.5px 3px rgba(0, 0, 0, 0.26);
+      filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.15));
+      touch-action: manipulation;
+    }
+
+    .hex-cell:active {
+      transform: translateY(3px) scale(0.95) translateZ(0);
+    }
+
+    .hex-cell-blue {
+      background: linear-gradient(180deg, #38b2d6 0%, #219ebc 100%);
+    }
+
+    .hex-cell-op {
+      background: var(--op-hex-bg);
+      color: var(--op-hex-text);
+      font-size: 1.65rem;
+      text-shadow: none;
+      opacity: 0.72;
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.08));
+    }
+
+    .hex-cell-red {
+      background: linear-gradient(180deg, #ed4b58 0%, #d62839 100%);
+      filter: drop-shadow(0 3px 6px rgba(230, 57, 70, 0.42));
+    }
+
+    .hex-cell-red::before {
+      content: "";
+      position: absolute;
+      inset: 4px;
+      clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+      -webkit-clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+      background: rgba(255, 255, 255, 0.42);
+      pointer-events: none;
+    }
+
+    .hex-cell-red::after {
+      content: "";
+      position: absolute;
+      inset: 6px;
+      clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+      -webkit-clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+      background: linear-gradient(180deg, #ed4b58 0%, #d62839 100%);
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .hex-cell-red > span:first-child {
+      position: relative;
+      z-index: 2;
+    }
+
+    .hex-center-dot {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 6px;
+      height: 6px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.9);
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    @keyframes hexRewardPulse {
+      0% { transform: scale(0.95) translateZ(0); }
+      40% { transform: scale(1.1) translateZ(0); }
+      100% { transform: scale(1) translateZ(0); }
+    }
+
+    .hex-cell.hex-pulse {
+      animation: hexRewardPulse 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .formula-wrap {
+      width: 100%;
+      max-width: 24rem;
+      position: relative;
+      margin-top: 0.35rem;
+    }
+
+    .formula-pill-left {
+      position: absolute;
+      top: -0.65rem;
+      left: 0.7rem;
+      padding: 0.14rem 0.55rem;
+      border-radius: 9999px;
+      font-size: 0.65rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      z-index: 5;
+      background: linear-gradient(135deg, #fef3c7, #fde68a);
+      border: 1px solid #f59e0b;
+      color: #b45309;
+    }
+
+    html.dark .formula-pill-left {
+      background: rgba(245, 158, 11, 0.22);
+      color: #fbbf24;
+    }
+
+    .formula-pill-right {
+      position: absolute;
+      top: -0.65rem;
+      right: 0.7rem;
+      padding: 0.14rem 0.6rem;
+      border-radius: 9999px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: #ffffff;
+      background: var(--blue-dark);
+      border: 1px solid rgba(72, 191, 227, 0.7);
+      z-index: 5;
+    }
+
+    html.dark .formula-pill-right {
+      background: #0284c7;
+    }
+
+    .formula-display {
+      width: 100%;
+      min-height: 3.35rem;
+      padding: 0.7rem 0.85rem;
+      border-radius: 1rem;
+      background: var(--surface);
+      border: 2px solid var(--border);
+      box-shadow: var(--shadow-inner);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 0.12rem;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text-strong);
+      text-align: center;
+    }
+
+    .tok-op { color: var(--text-muted); font-weight: 600; margin: 0 0.18rem; }
+    .tok-paren { color: var(--blue); font-weight: 800; }
+
+    .actions {
+      width: 100%;
+      max-width: 24rem;
+      display: grid;
+      grid-template-columns: 1fr auto 1.45fr;
+      gap: 0.6rem;
+      margin-top: 0.45rem;
+    }
+
+    .key-3d {
+      height: 3rem;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.875rem;
+      font-weight: 700;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      cursor: pointer;
+      padding: 0 1rem;
+      box-shadow: 0 3px 0 rgba(0, 0, 0, 0.1), 0 4px 8px rgba(0, 0, 0, 0.04);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.15s ease;
+      touch-action: manipulation;
+    }
+
+    .key-3d:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.12);
+    }
+
+    .key-3d:focus-visible,
+    .hex-cell:focus-visible,
+    .header-pill:focus-visible {
+      outline: 3px solid rgba(72, 191, 227, 0.65);
+      outline-offset: 2px;
+    }
+
+    .key-icon {
+      width: 3rem;
+      padding: 0;
+      color: var(--text-muted);
+    }
+
+    .key-primary {
+      background: var(--red);
+      border-color: var(--red);
+      color: #ffffff;
+      box-shadow: 0 3px 0 #b91c1c, 0 6px 12px rgba(230, 57, 70, 0.25);
+    }
+
+    .key-primary:hover {
+      background: var(--red-hover);
+      border-color: var(--red-hover);
+    }
+
+    .footer-note {
+      margin-top: 0.35rem;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    @media (max-width: 360px) {
+      .hex-cell { width: 4.35rem; height: 4.35rem; font-size: 1.75rem; }
+      .hex-row-offset { margin-top: -14px; margin-bottom: -14px; }
+      .formula-display { font-size: 0.85rem; }
+      .actions { grid-template-columns: 0.9fr auto 1.45fr; gap: 0.45rem; }
+      .key-3d { font-size: 0.8125rem; padding: 0 0.75rem; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .hex-cell,
+      .hex-cell.hex-pulse,
+      .key-3d {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="/" class="brand-link" aria-label="Matelògic - Tornar a l'inici">
+      <img src="https://www.matelogic.cat/img/logo.png" data-local="/img/logo.png" alt="Matelògic" decoding="async" class="logo-img logo-light" onerror="handleLogoFallback(this)">
+      <img src="https://www.matelogic.cat/img/logo-fosc.png" data-local="/img/logo-fosc.png" alt="Matelògic" decoding="async" class="logo-img logo-dark" onerror="handleLogoFallback(this)">
+    </a>
+    <a href="/" class="header-pill">Repte d'avui</a>
+  </header>
+
+  <main>
+    <div class="status-row">
+      <span>Repte 404</span>
+      <span class="status-badge">Error</span>
+      <span>Pàgina no trobada</span>
+    </div>
+
+    <section class="scoreboard" aria-label="Resum de l'error 404">
+      <div class="score-col">
+        <span class="score-label">Objectiu</span>
+        <span class="score-value">404</span>
+      </div>
+      <div class="score-col">
+        <span class="score-label">Pàgines</span>
+        <span class="score-value accent">0</span>
+      </div>
+      <div class="score-col">
+        <span class="score-label">Punts</span>
+        <span class="score-value">0</span>
+      </div>
+    </section>
+
+    <div class="copy-block">
+      <h1>Aquest càlcul no porta enlloc</h1>
+      <p class="subtitle">L'adreça que busques no existeix o s'ha mogut. Almenys el 404 sí que té solució:</p>
+      <div id="missing-path-wrap"></div>
+    </div>
+
+    <div class="honeycomb-grid" aria-label="Rusc 404">
+      <div class="hex-row">
+        <button type="button" class="hex-cell hex-cell-op" onclick="pulseHex(this)" aria-label="Multiplicar">×</button>
+        <button type="button" class="hex-cell hex-cell-op" onclick="pulseHex(this)" aria-label="Dividir">÷</button>
+      </div>
+      <div class="hex-row hex-row-offset">
+        <button type="button" class="hex-cell hex-cell-blue" onclick="pulseHex(this)" aria-label="Quatre">4</button>
+        <button type="button" class="hex-cell hex-cell-red" onclick="pulseHex(this)" aria-label="Zero central">
+          <span>0</span><span class="hex-center-dot" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="hex-cell hex-cell-blue" onclick="pulseHex(this)" aria-label="Quatre">4</button>
+      </div>
+      <div class="hex-row">
+        <button type="button" class="hex-cell hex-cell-op" onclick="pulseHex(this)" aria-label="Sumar">+</button>
+        <button type="button" class="hex-cell hex-cell-op" onclick="pulseHex(this)" aria-label="Restar">−</button>
+      </div>
+    </div>
+
+    <div class="formula-wrap">
+      <span id="formula-tag" class="formula-pill-left">🌟 Tuti · 7 xifres</span>
+      <span class="formula-pill-right">= 404</span>
+      <div id="formula-display" class="formula-display" aria-live="polite"></div>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="key-3d" onclick="goBack()" aria-label="Torna a la pàgina anterior">‹ Enrere</button>
+      <button type="button" class="key-3d key-icon" onclick="nextFormula()" aria-label="Mostra una altra fórmula per a 404" title="Una altra fórmula per a 404">
+        <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+        </svg>
+      </button>
+      <a href="/" class="key-3d key-primary">Torna a l'inici</a>
+    </div>
+
+    <p class="footer-note">Prem <strong>Intro</strong> per tornar al joc o <strong>↺</strong> per canviar d'operació.</p>
+  </main>
+
+  <script>
+    const FORMULAS_404 = [
+      { tag: '🌟 Tuti · 7 xifres', expr: '( 5 × 9 + 1 + 4 ) × 8 + 6 − 2' },
+      { tag: '🌟 Tuti · 7 xifres', expr: '( ( 1 + 9 ) × 5 + 6 ) × 7 + 4 + 8' },
+      { tag: '🌟 Tuti · 7 xifres', expr: '6 × 7 × 9 + ( 2 + 3 ) × 5 + 1' },
+      { tag: '5 xifres', expr: '6 × 8 × 9 − 4 × 7' }
+    ];
+
+    let formulaIndex = 0;
+
+    function handleLogoFallback(img) {
+      const step = Number(img.dataset.step || '0');
+      const localPath = img.dataset.local;
+      if (step === 0 && localPath) {
+        img.dataset.step = '1';
+        img.src = localPath;
+      } else if (step === 1 && localPath) {
+        img.dataset.step = '2';
+        img.src = '.' + localPath;
+      } else {
+        img.onerror = null;
+      }
+    }
+
+    function renderFormula() {
+      const item = FORMULAS_404[formulaIndex];
+      const tagEl = document.getElementById('formula-tag');
+      const displayEl = document.getElementById('formula-display');
+      if (tagEl) tagEl.textContent = item.tag;
+      if (!displayEl) return;
+
+      displayEl.textContent = '';
+      const frag = document.createDocumentFragment();
+      item.expr.split(' ').forEach((tok) => {
+        const span = document.createElement('span');
+        span.textContent = tok;
+        if (['+', '−', '×', '÷'].includes(tok)) {
+          span.className = 'tok-op';
+        } else if (tok === '(' || tok === ')') {
+          span.className = 'tok-paren';
+        }
+        frag.appendChild(span);
+      });
+      displayEl.appendChild(frag);
+    }
+
+    function pulseHex(el) {
+      if (!el) return;
+      el.classList.remove('hex-pulse');
+      void el.offsetWidth;
+      el.classList.add('hex-pulse');
+      setTimeout(() => el.classList.remove('hex-pulse'), 380);
+    }
+
+    function nextFormula() {
+      formulaIndex = (formulaIndex + 1) % FORMULAS_404.length;
+      renderFormula();
+      document.querySelectorAll('.hex-cell-blue, .hex-cell-red').forEach(pulseHex);
+    }
+
+    function goBack() {
+      if (window.history.length > 1 && document.referrer && document.referrer.startsWith(window.location.origin)) {
+        window.history.back();
+      } else {
+        window.location.href = '/';
+      }
+    }
+
+    function showMissingPath() {
+      const path = window.location.pathname || '';
+      if (!path || path === '/' || path === '/404.html') return;
+      const wrap = document.getElementById('missing-path-wrap');
+      if (!wrap) return;
+      const badge = document.createElement('span');
+      badge.className = 'missing-path';
+      badge.textContent = path;
+      wrap.appendChild(badge);
+    }
+
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+      try {
+        const currentTheme = localStorage.getItem('matelogic_theme') || 'system';
+        if (currentTheme === 'system') {
+          document.documentElement.classList.toggle('dark', e.matches);
+        }
+      } catch (err) {}
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      if (e.key === 'Enter') {
+        window.location.href = '/';
+      } else if (e.key === ' ') {
+        e.preventDefault();
+        nextFormula();
+      }
+    });
+
+    renderFormula();
+    showMissingPath();
+  </script>
+</body>
+</html>
